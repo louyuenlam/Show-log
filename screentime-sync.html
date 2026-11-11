@@ -213,7 +213,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <div style="display:flex;align-items:baseline;gap:12px;">
       <h1 style="font-family:var(--fontHead);font-size:32px;font-weight:700;color:var(--accent);">Screentime</h1>
       <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);letter-spacing:.2em;text-transform:uppercase;">· your watch journal</span>
-      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v7.1 · Sep 2026 ☁️</span>
+      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v7.3 · Nov 2026 ☁️</span>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span id="load-msg" style="font-family:var(--fontBody);font-size:11px;color:var(--matcha);font-weight:600;"></span>
@@ -547,7 +547,7 @@ async function pushAllToSheets(){
       if(!data.length) continue;
       for(let i=0;i<data.length;i+=CHUNK){
         const slice=data.slice(i,i+CHUNK);
-        await sheetsPost({op:'batchUpsert', sheet, data:slice});
+        await sheetsPost({op:'batchUpsert', sheet, data:slice.map(d => toSheetRow(sheet, d))});
         sent+=slice.length;
         showSyncToast('⬆ Pushing… '+sent+'/'+grand);
       }
@@ -616,14 +616,82 @@ async function sheetsPost(body, attempts = 3) {
   throw lastErr;
 }
 
+// ── Per-episode air dates ─────────────────────────────────────────────────────
+// A show's schedule is weekly from its first air date, but any episode can be
+// pinned to its own date. A pinned episode is an anchor: the episodes after it
+// carry on weekly from there until the next pinned one. Earlier episodes don't
+// move. The pins travel in the row's notes cell as a trailing [[eps:…]] tag, so
+// they sync through the existing sheet columns; the app strips it for display.
+const EP_TAG_RE = /\s*\[\[eps:([^\]]*)\]\]\s*$/;
+function splitEpNotes(raw) {
+  const s = String(raw || ''), m = s.match(EP_TAG_RE), epDates = {};
+  if(m) m[1].split(';').forEach(p => {
+    const [k, v] = p.split('=');
+    if(/^\d+$/.test(k||'') && /^\d{4}-\d{2}-\d{2}$/.test(v||'')) epDates[k] = v;
+  });
+  return { notes: m ? s.slice(0, m.index) : s, epDates };
+}
+function joinEpNotes(notes, epDates) {
+  const ks = Object.keys(epDates || {}).filter(k => epDates[k]).sort((a,b) => a-b);
+  return splitEpNotes(notes).notes + (ks.length ? ' [[eps:' + ks.map(k => k+'='+epDates[k]).join(';') + ']]' : '');
+}
+function toSheetRow(sheet, data) {
+  if((sheet === 'ONGOING' || sheet === 'UPCOMING') && data) {
+    const { epDates, ...rest } = data;
+    return { ...rest, notes: joinEpNotes(data.notes, epDates) };
+  }
+  return data;
+}
+function _epWeekIdx(n, epw, prem) { return n <= prem ? 0 : Math.floor((n - prem - 1) / epw) + 1; }
+function epDateFor(s, ep) {
+  const base = Math.max(1, parseInt(s.startEp) || 1);
+  const epw  = Math.max(1, parseInt(s.epsPerWeek) || 1);
+  const prem = Math.max(1, parseInt(s.premiereEps) || 1);
+  const ov = s.epDates || {};
+  let a = null;
+  for(const k in ov) { const n = parseInt(k); if(ov[k] && n <= ep && n >= base && (a === null || n > a)) a = n; }
+  if(a === null) return episodeDate(s.firstAirDate, s.airDay === '' ? '' : Number(s.airDay), ep - base + 1, epw, prem);
+  if(a === ep) return ov[a];
+  const w = _epWeekIdx(ep - base + 1, epw, prem) - _epWeekIdx(a - base + 1, epw, prem);
+  const d = new Date(ov[a] + 'T12:00:00'); d.setDate(d.getDate() + w * 7);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
 // ── Offline push queue — failed writes retry before the next pull ─────────────
 const PUSH_QUEUE_KEY = 'sc:pushQueue';
 function _loadQueue() { try { return JSON.parse(localStorage.getItem(PUSH_QUEUE_KEY) || '[]'); } catch { return []; } }
 function _saveQueue(q) { localStorage.setItem(PUSH_QUEUE_KEY, JSON.stringify(q)); }
-function enqueuePush(job) {
-  const q = _loadQueue().filter(j => !(j.sheet===job.sheet && String(j.id)===String(job.id)));
-  q.push(job); _saveQueue(q);
-  showSyncToast('📥 Change queued — will retry on next sync (' + q.length + ' pending)');
+// Every write is journalled here BEFORE it is sent and removed only when the
+// sheet confirms it. A reload, a dropped connection or a pull that overlaps the
+// save can then never lose it: it is replayed, and re-applied locally after pulls.
+let _pullActive = false, _landedDuringPull = [];
+function _jobKey(j) { return j.sheet + '|' + String(j.id); }
+function journalAdd(job) {
+  job.ts = Date.now() + Math.random();
+  const q = _loadQueue().filter(j => _jobKey(j) !== _jobKey(job));
+  q.push(job); _saveQueue(q); return job;
+}
+function journalDone(job) {
+  _saveQueue(_loadQueue().filter(j => !(_jobKey(j) === _jobKey(job) && j.ts === job.ts)));
+  if(_pullActive) _landedDuringPull.push(job);
+}
+function _arrFor(sheet) {
+  return { ENTRIES:[()=>entries, v=>entries=v], ONGOING:[()=>ongoing, v=>ongoing=v],
+           WISHLIST:[()=>wishlist, v=>wishlist=v], UPCOMING:[()=>upcoming, v=>upcoming=v] }[sheet];
+}
+function applyPendingWrites() {
+  [..._landedDuringPull, ..._loadQueue()].forEach(job => {
+    const a = _arrFor(job.sheet); if(!a) return;
+    const rest = a[0]().filter(x => String(x.id) !== String(job.id));
+    a[1](job.op === 'delete' ? rest : [...rest, job.data]);
+  });
+  _landedDuringPull = [];
+}
+function dedupeById() {
+  ['ENTRIES','ONGOING','WISHLIST','UPCOMING'].forEach(s => {
+    const a = _arrFor(s), seen = new Set();
+    a[1](a[0]().filter(x => { const k = String(x.id); if(seen.has(k)) return false; seen.add(k); return true; }));
+  });
 }
 async function flushPushQueue() {
   let q = _loadQueue();
@@ -633,14 +701,13 @@ async function flushPushQueue() {
     try {
       await sheetsPost(job.op === 'delete'
         ? { op:'delete', sheet:job.sheet, id:job.id }
-        : { op:'upsert', sheet:job.sheet, data:job.data });
-      q.shift(); _saveQueue(q);
+        : { op:'upsert', sheet:job.sheet, data:toSheetRow(job.sheet, job.data) });
+      q.shift(); journalDone(job);
     } catch(err) {
-      showSyncToast('⚠ ' + q.length + ' queued change' + (q.length>1?'s':'') + ' still unsent');
+      showSyncToast('⚠ ' + q.length + ' change' + (q.length>1?'s':'') + ' not sent yet — will retry on next sync');
       return; // keep remainder; retry next time
     }
   }
-  showSyncToast('✓ Queued changes synced');
 }
 
 // ── Cache helpers ─────────────────────────────────────────────────────────────
@@ -667,12 +734,17 @@ async function pullFromSheets(silent=false) {
   try {
     await awaitInflight();  // let writes already sent reach the sheet first
     await flushPushQueue(); // replay unsent local changes before overwriting from Sheets
+    _pullActive = true; _landedDuringPull = [];
     const data = await sheetsGet();
     // Normalise data
     entries  = normaliseEntries(data.entries  || []);
     ongoing  = normaliseOngoing(data.ongoing   || []);
     wishlist = normaliseWishlist(data.wishlist || []);
     upcoming = normaliseUpcoming(data.upcoming || []);
+    dedupeById();
+    // Anything saved while this pull was running (or still unconfirmed) is not
+    // in the snapshot just received — put it back so it doesn't vanish.
+    applyPendingWrites();
     saveCache();
     localStorage.setItem(CACHE_MODIFIED,   data.lastModified || '');
     localStorage.setItem(SHEETS_LAST_SYNC, new Date().toISOString());
@@ -691,7 +763,7 @@ async function pullFromSheets(silent=false) {
     // Fall back to cache
     loadCache();
   } finally {
-    _syncing = false;
+    _syncing = false; _pullActive = false;
   }
 }
 
@@ -704,24 +776,28 @@ async function awaitInflight() { if(_inflight.size) await Promise.allSettled([..
 
 async function pushUpsert(sheet, data) {
   if(!hasSheetsUrl()) return;
+  const job = journalAdd({ op:'upsert', sheet, id:data.id, data });
   return _track((async () => {
     try {
-      await sheetsPost({ op:'upsert', sheet, data });
+      await sheetsPost({ op:'upsert', sheet, data: toSheetRow(sheet, data) });
+      journalDone(job);
       setSyncStatus('synced');
     } catch(err) {
       setSyncStatus('error');
-      enqueuePush({ op:'upsert', sheet, id:data.id, data });
+      showSyncToast('📥 Saved on this device — will send on next sync');
     }
   })());
 }
 
 async function pushDelete(sheet, id) {
   if(!hasSheetsUrl()) return;
+  const job = journalAdd({ op:'delete', sheet, id });
   return _track((async () => {
     try {
       await sheetsPost({ op:'delete', sheet, id });
+      journalDone(job);
     } catch(err) {
-      enqueuePush({ op:'delete', sheet, id });
+      setSyncStatus('error');
     }
   })());
 }
@@ -777,7 +853,8 @@ function normaliseOngoing(rows) {
     givenUpReason: String(o.givenUpReason || ''),
     score:         o.score !== '' && o.score !== null && o.score !== undefined ? Number(o.score) : null,
     review:        String(o.review        || ''),
-    notes:         String(o.notes         || ''),
+    notes:         splitEpNotes(o.notes).notes,
+    epDates:       (o.epDates && typeof o.epDates === 'object') ? o.epDates : splitEpNotes(o.notes).epDates,
     posterUrl:     String(o.posterUrl     || ''),
     airDay:        o.airDay !== undefined && o.airDay !== '' ? Number(o.airDay) : '',
     firstAirDate:  toYMD(o.firstAirDate) || '',
@@ -815,7 +892,8 @@ function normaliseUpcoming(rows) {
     startEp:      String(u.startEp     || '1'),
     addedAt:      toYMD(u.addedAt) || '',
     archived:     u.archived === true || String(u.archived).toLowerCase() === 'true',
-    notes:        String(u.notes       || '')
+    notes:        splitEpNotes(u.notes).notes,
+    epDates:      (u.epDates && typeof u.epDates === 'object') ? u.epDates : splitEpNotes(u.notes).epDates
   })).filter(u => u.title);
 }
 
@@ -1028,8 +1106,8 @@ function initTheme(){
 // One-pass repair: rows whose currentEp disagrees with the watch log get fixed.
 function reconcileAllOngoing() {
   const fixed = [];
-  ongoing.filter(o => o.completedType!=='Movie' && !o.givenUp).forEach(o => {
-    const r = reconcileOngoing(o.title, o.season);
+  ongoing.filter(o => o.completedType!=='Movie' && !o.givenUp && !o.completed).forEach(o => {
+    const r = reconcileOngoing(o.title, o.season, true);
     if(r) fixed.push(r);
   });
   if(fixed.length && hasSheetsUrl()) fixed.forEach(r => pushUpsert('ONGOING', r));
@@ -1108,6 +1186,7 @@ function autoMergeUpcoming() {
     if(o.airDay !== '' && o.firstAirDate) return; // already has one
     const upd = {...o, airDay: u.airDay, firstAirDate: u.firstAirDate,
       epsPerWeek: u.epsPerWeek||'1', premiereEps: u.premiereEps||'1', startEp: u.startEp||'1',
+      epDates: {...(u.epDates||{})},
       totalEp: o.totalEp || u.totalEp || ''};
     ongoing = ongoing.map(x => String(x.id)===String(o.id) ? upd : x);
     save('ongoing', ongoing);
@@ -1866,6 +1945,11 @@ function saveEntry() {
     document.getElementById('ef-date').style.borderColor = 'var(--accent)';
     return;
   }
+  if(!chosenDate) {   // an entry with no date never shows on the calendar
+    document.getElementById('ef-date').style.borderColor = 'var(--accent)';
+    showSyncToast('Pick the date you watched it');
+    return;
+  }
   errEl.style.display = 'none';
   document.getElementById('ef-date').style.borderColor = '';
   const editId = document.getElementById('edit-entry-id').value;
@@ -1891,6 +1975,10 @@ function saveEntry() {
     rating: _efRating || ''
   };
 
+  if(!editId) {   // same show, season, episodes and day already logged?
+    const k = x => [String(x.title||'').trim().toLowerCase(), x.type, String(x.season||''), String(x.episode||''), String(x.episodeTo||''), toYMD(x.date)].join('|');
+    if(entries.some(x => k(x) === k(entry)) && !confirm('This exact entry is already logged for that day. Save it again?')) return;
+  }
   let _ongoingTouched = null;
   const _prevEntry = editId ? entries.find(e=>String(e.id)===editId) : null;
   const _prevKey = _prevEntry ? {title:_prevEntry.title, season:_prevEntry.season, type:_prevEntry.type} : null;
@@ -1961,7 +2049,7 @@ function deleteEntry(id) {
 // ── ONGOING RECONCILE ─────────────────────────────────────────────────────────
 // Recompute a Watching row's currentEp from the actual watch-log entries, so
 // editing or deleting an entry keeps progress honest (not just adding one).
-function reconcileOngoing(title, season) {
+function reconcileOngoing(title, season, raiseOnly) {
   const k = String(title||'').trim().toLowerCase();
   const s = String(season||'');
   if(!k) return null;
@@ -1976,6 +2064,7 @@ function reconcileOngoing(title, season) {
     const n = Math.max(parseInt(e.episode)||0, parseInt(e.episodeTo)||0);
     if(n > max) max = n;
   });
+  if(raiseOnly && max <= (parseInt(o.currentEp)||0)) return null; // shows with no log entries keep the progress you typed
   const want = max ? String(max) : '';
   if(want === String(o.currentEp||'')) return null;   // already correct
   const u = {...o, currentEp: want};
@@ -3222,6 +3311,10 @@ function startEpDateEdit(src, id, ep) {
   if(inp) { inp.focus(); if(inp.showPicker) try { inp.showPicker(); } catch(e){} }
 }
 function cancelEpDateEdit() { _epEditKey = null; renderUpcoming(); }
+function _saveSchedRow(src, id, upd) {
+  if(src === 'og') { ongoing = ongoing.map(x => String(x.id)===String(id) ? upd : x); save('ongoing', ongoing); pushUpsert('ONGOING', upd); }
+  else { upcoming = upcoming.map(x => String(x.id)===String(id) ? upd : x); localStorage.setItem(CACHE_UPCOMING, JSON.stringify(upcoming)); pushUpsert('UPCOMING', upd); }
+}
 function commitEpDateEdit(src, id, ep) {
   const inp = document.getElementById('ep-date-input');
   const val = inp ? inp.value : '';
@@ -3229,21 +3322,21 @@ function commitEpDateEdit(src, id, ep) {
   const list = src === 'og' ? ongoing : upcoming;
   const row  = list.find(x => String(x.id) === String(id));
   if(!row) { cancelEpDateEdit(); return; }
-  const base = Math.max(1, parseInt(row.startEp) || 1);
-  const epw  = Math.max(1, parseInt(row.epsPerWeek) || 1);
-  const prem = Math.max(1, parseInt(row.premiereEps) || 1);
-  // Weeks between episode 1 and this episode under the current cadence
-  const n = ep - base + 1;
-  const weeks = n <= prem ? 0 : Math.floor((n - prem - 1) / epw) + 1;
-  // Rebase: firstAirDate = pinned date - weeks
-  const d = new Date(val + 'T12:00:00');
-  d.setDate(d.getDate() - weeks * 7);
-  const newFirst = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-  const upd = { ...row, firstAirDate: newFirst, airDay: new Date(val + 'T12:00:00').getDay() };
-  if(src === 'og') { ongoing = ongoing.map(x => String(x.id)===String(id) ? upd : x); save('ongoing', ongoing); pushUpsert('ONGOING', upd); }
-  else { upcoming = upcoming.map(x => String(x.id)===String(id) ? upd : x); localStorage.setItem(CACHE_UPCOMING, JSON.stringify(upcoming)); pushUpsert('UPCOMING', upd); }
+  const epDates = { ...(row.epDates || {}) };
+  delete epDates[ep];
+  // Putting an episode back where the schedule would have it simply unpins it
+  if(epDateFor({ ...row, epDates }, ep) !== val) epDates[ep] = val;
+  _saveSchedRow(src, id, { ...row, epDates });
   _epEditKey = null;
-  showSyncToast('✓ Ep ' + ep + ' set to ' + fmtUpcomingDate(val) + ' — later episodes shifted');
+  showSyncToast('✓ Ep ' + ep + ' set to ' + fmtUpcomingDate(val) + ' — later episodes follow weekly from there');
+  renderUpcoming();
+}
+function clearEpDates(src, id) {
+  const list = src === 'og' ? ongoing : upcoming;
+  const row  = list.find(x => String(x.id) === String(id));
+  if(!row) return;
+  _saveSchedRow(src, id, { ...row, epDates: {} });
+  showSyncToast('↺ Back to the regular weekly schedule');
   renderUpcoming();
 }
 
@@ -3324,6 +3417,7 @@ function saveUpcomingEntry() {
     startEp:      String(Math.max(1, parseInt(document.getElementById('up-startep')?.value)||1)),
     addedAt:      _existing ? (_existing.addedAt || '') : todayYMD(),
     archived:     _existing ? !!_existing.archived : false,
+    epDates:      _existing ? (_existing.epDates || {}) : {},
     notes
   };
 
@@ -3490,6 +3584,7 @@ function renderAiringCalendar() {
       epsPerWeek: o.epsPerWeek,
       premiereEps: o.premiereEps,
       startEp: o.startEp,
+      epDates: o.epDates,
       platform: o.platform,
       _fromWatching: true,
       _src:'og', _srcId:o.id
@@ -3507,7 +3602,7 @@ function renderAiringCalendar() {
     const startEp = Math.max(base, parseInt(show.currentEp || 0) + 1);
     const cap = total || 200; // no total known → open-ended, bounded by viewed month
     for(let ep = startEp; ep <= cap; ep++) {
-      const d = episodeDate(show.firstAirDate, show.airDay, ep - base + 1, show.epsPerWeek, show.premiereEps);
+      const d = epDateFor(show, ep);
       if(!d) continue;
       if(!total && d >= viewEnd) break;
       if(!calMap[d]) calMap[d] = [];
@@ -3670,6 +3765,7 @@ function renderUpcoming() {
     const _editing = _epEditCard === (s._src||'')+':'+s.id;
     const editBtn = s.id ? `
       <button onclick="toggleEpEditMode('${s._src||''}','${s.id}')" style="font-size:11px;padding:3px 10px;border:1px solid ${_editing?'var(--accent)':'var(--border)'};border-radius:6px;background:${_editing?'var(--accent)':'#fff'};color:${_editing?'#fff':'var(--text)'};cursor:pointer;font-family:inherit;">${_editing?'✓ Done':'✎ Edit dates'}</button>
+      ${_editing && Object.keys(s.epDates||{}).length ? `<button onclick="clearEpDates('${s._src||''}','${s.id}')" style="font-size:11px;padding:3px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bgCard);color:var(--text);cursor:pointer;font-family:inherit;">↺ Reset dates</button>` : ''}
       ${_editing?`<button onclick="${s._fromWatching ? 'openOngoingModal' : 'openUpcomingModal'}('${s.id}')" style="font-size:11px;padding:3px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bgCard);color:var(--text);cursor:pointer;font-family:inherit;">⚙ Settings</button>`:''}` : '';
     const airDay  = Number(s.airDay);
     const total   = parseInt(totalEp) || 0;
@@ -3678,7 +3774,7 @@ function renderUpcoming() {
     const cap     = total || (startEp + 7); // no total known → show next 8 episodes
     let rows = '';
     for(let ep = startEp; ep <= cap; ep++) {
-      const d = episodeDate(firstAirDate, airDay, ep - base + 1, s.epsPerWeek, s.premiereEps);
+      const d = epDateFor(s, ep);
       if(!d) continue;
       const days    = daysUntil(d);
       const isPast  = d < today;
@@ -3697,7 +3793,7 @@ function renderUpcoming() {
               : _editing
                 ? `<span onclick="startEpDateEdit('${s._src||''}','${s.id}',${ep})" title="Click to change this date"
                      style="cursor:pointer;border-bottom:1px dashed var(--accent);padding-bottom:1px;color:var(--accent);">${fmtUpcomingDate(d)} ✎</span>`
-                : fmtUpcomingDate(d)}
+                : fmtUpcomingDate(d)}${(s.epDates||{})[ep] ? ' <span title="Date set by you" style="font-size:10px;color:var(--textDim);">📌</span>' : ''}
           </div>
           <div style="font-size:11px;color:${isPast?'var(--textDim)':'#5a9e57'};font-weight:600;min-width:80px;text-align:right;">
             ${isPast?'Aired':isToday?'🎉 Today':'in '+days+'d'}
@@ -3716,7 +3812,7 @@ function renderUpcoming() {
             ${editBtn}
           </div>
         </div>
-        ${_editing?`<div style="font-size:11px;color:var(--accent);background:var(--accentTint);border-radius:6px;padding:6px 10px;margin-bottom:8px;">Click any date to change it — later episodes shift to follow.</div>`:''}
+        ${_editing?`<div style="font-size:11px;color:var(--accent);background:var(--accentTint);border-radius:6px;padding:6px 10px;margin-bottom:8px;">Click any date to change it. Episodes after it follow weekly from the new date; earlier ones stay put.</div>`:''}
         <div>${rows||'<div style="font-size:12px;color:var(--textDim);">No upcoming episodes.</div>'}</div>
       </div>`;
   }
@@ -3728,8 +3824,7 @@ function renderUpcoming() {
     const total = parseInt(s.totalEp) || 0;
     if(!total) return false;                                // open-ended run
     const base = Math.max(1, parseInt(s.startEp) || 1);
-    const last = episodeDate(s.firstAirDate, Number(s.airDay), total - base + 1,
-                             s.epsPerWeek, s.premiereEps);
+    const last = epDateFor(s, total);
     return !!last && last < today;
   }
   // Only ever auto-add a title once, so removing it from the Wishlist sticks.
@@ -3770,7 +3865,7 @@ function renderUpcoming() {
     const cap   = total || (start + 7);
     let last = '';
     for(let ep = start; ep <= cap; ep++) {
-      const d = episodeDate(s.firstAirDate, Number(s.airDay), ep - base + 1, s.epsPerWeek, s.premiereEps);
+      const d = epDateFor(s, ep);
       if(!d) continue;
       last = d;
       if(d >= today) return d;          // first episode not yet aired
