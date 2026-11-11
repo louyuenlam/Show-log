@@ -244,6 +244,9 @@ html[data-theme="olive"]{
 .bar-track{flex:1;background:var(--cream-dark);border-radius:999px;height:6px;}
 .bar-fill{background:var(--accent);border-radius:999px;height:6px;}
 .bar-val{font-size:11px;color:var(--ink-dim);min-width:24px;text-align:right;}
+/* iOS Safari zooms in on focus when a field's text is under 16px, and never zooms back */
+input,select,textarea{font-size:16px!important;}
+.cal-day.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;}
 </style>
 </head>
 <body>
@@ -254,7 +257,7 @@ html[data-theme="olive"]{
     <button class="icon-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
     <div style="flex:1;">
       <div id="header-title">Screen<em>time</em></div>
-      <div id="header-sub">your watch journal · v5.6</div>
+      <div id="header-sub">your watch journal · v5.8</div>
     </div>
     <div id="sync-dot" title="Sync status"></div>
     <button class="icon-btn" onclick="doSync()" aria-label="Sync">↻</button>
@@ -268,7 +271,7 @@ html[data-theme="olive"]{
   <div id="drawer">
     <div id="drawer-header">
       <div id="drawer-title">Screen<em>time</em></div>
-      <div id="drawer-version">v5.6 · mobile · Sep 2026</div>
+      <div id="drawer-version">v5.8 · mobile · Nov 2026</div>
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button class="sw" id="sw-rose" onclick="setTheme('rose')" style="background:#ac6058;" aria-label="Clay rose"></button>
         <button class="sw" id="sw-terracotta" onclick="setTheme('terracotta')" style="background:#c2542f;" aria-label="Terracotta"></button>
@@ -444,6 +447,36 @@ function normEntries(rows){ return (rows||[]).map(e=>({
   date:toYMD(e.date)||'', notes:String(e.notes||''), rating:e.rating||''
 })).filter(e=>e.title); }
 
+// ── Per-episode air dates ──
+// Any episode can be pinned to its own date. A pinned episode is an anchor: the
+// ones after it carry on weekly from there until the next pin; earlier ones
+// don't move. Pins travel in the row's notes cell as a trailing [[eps:…]] tag.
+const EP_TAG_RE=/\s*\[\[eps:([^\]]*)\]\]\s*$/;
+function splitEpNotes(raw){
+  const s=String(raw||''), m=s.match(EP_TAG_RE), epDates={};
+  if(m) m[1].split(';').forEach(p=>{ const [k,v]=p.split('='); if(/^\d+$/.test(k||'')&&/^\d{4}-\d{2}-\d{2}$/.test(v||'')) epDates[k]=v; });
+  return {notes:m?s.slice(0,m.index):s, epDates};
+}
+function joinEpNotes(notes,epDates){
+  const ks=Object.keys(epDates||{}).filter(k=>epDates[k]).sort((a,b)=>a-b);
+  return splitEpNotes(notes).notes+(ks.length?' [[eps:'+ks.map(k=>k+'='+epDates[k]).join(';')+']]':'');
+}
+function toSheetRow(sheet,data){
+  if((sheet==='ONGOING'||sheet==='UPCOMING')&&data){ const {epDates,...rest}=data; return {...rest,notes:joinEpNotes(data.notes,epDates)}; }
+  return data;
+}
+function _epWeekIdx(n,epw,prem){ return n<=prem?0:Math.floor((n-prem-1)/epw)+1; }
+function epDateFor(s,ep){
+  const base=Math.max(1,parseInt(s.startEp)||1), epw=Math.max(1,parseInt(s.epsPerWeek)||1), prem=Math.max(1,parseInt(s.premiereEps)||1);
+  const ov=s.epDates||{}; let a=null;
+  for(const k in ov){ const n=parseInt(k); if(ov[k]&&n<=ep&&n>=base&&(a===null||n>a)) a=n; }
+  if(a===null) return epDateCalc(s.firstAirDate,Number(s.airDay),ep-base+1,epw,prem);
+  if(a===ep) return ov[a];
+  const w=_epWeekIdx(ep-base+1,epw,prem)-_epWeekIdx(a-base+1,epw,prem);
+  const d=new Date(ov[a]+'T12:00:00'); d.setDate(d.getDate()+w*7);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
 function normOngoing(rows){ return (rows||[]).map(o=>({
   id:Number(o.id)||Date.now(), title:String(o.title||''), completedType:String(o.completedType||'TV Show'),
   platform:String(o.platform||''), season:String(o.season||''), currentEp:String(o.currentEp||''),
@@ -453,7 +486,7 @@ function normOngoing(rows){ return (rows||[]).map(o=>({
   givenUp:o.givenUp===true||String(o.givenUp).toLowerCase()==='true',
   givenUpDate:toYMD(o.givenUpDate)||'', givenUpReason:String(o.givenUpReason||''),
   score:o.score!==''&&o.score!=null?Number(o.score):null,
-  review:String(o.review||''), notes:String(o.notes||''), posterUrl:String(o.posterUrl||''),
+  review:String(o.review||''), notes:splitEpNotes(o.notes).notes, epDates:(o.epDates&&typeof o.epDates==='object')?o.epDates:splitEpNotes(o.notes).epDates, posterUrl:String(o.posterUrl||''),
   airDay:o.airDay!==undefined&&o.airDay!==''?Number(o.airDay):'',
   firstAirDate:toYMD(o.firstAirDate)||'',
   epsPerWeek:String(o.epsPerWeek||'1'), premiereEps:String(o.premiereEps||'1'), startEp:String(o.startEp||'1')
@@ -471,7 +504,7 @@ function normUpcoming(rows){ return (rows||[]).map(u=>({
   airDay:u.airDay!==undefined&&u.airDay!==''?Number(u.airDay):'',
   firstAirDate:toYMD(u.firstAirDate)||'', totalEp:String(u.totalEp||''),
   epsPerWeek:String(u.epsPerWeek||'1'), premiereEps:String(u.premiereEps||'1'),
-  startEp:String(u.startEp||'1'), addedAt:toYMD(u.addedAt)||'', archived:u.archived===true||String(u.archived).toLowerCase()==='true', notes:String(u.notes||'')
+  startEp:String(u.startEp||'1'), addedAt:toYMD(u.addedAt)||'', archived:u.archived===true||String(u.archived).toLowerCase()==='true', notes:splitEpNotes(u.notes).notes, epDates:(u.epDates&&typeof u.epDates==='object')?u.epDates:splitEpNotes(u.notes).epDates
 })).filter(u=>u.title); }
 
 // ═══════════════════════════════════════════════════════════════
@@ -490,7 +523,7 @@ async function pushAllToSheets(){
       if(!data.length) continue;
       for(let i=0;i<data.length;i+=CHUNK){
         const slice=data.slice(i,i+CHUNK);
-        try{ await _post({op:'batchUpsert',sheet,data:slice}); }
+        try{ await _post({op:'batchUpsert',sheet,data:slice.map(d=>toSheetRow(sheet,d))}); }
         catch(e){ throw new Error(sheet+' chunk '+(i/CHUNK+1)+': '+e.message); }
         sent+=slice.length;
         showToast('⬆ Pushing… '+sent+'/'+grand);
@@ -520,12 +553,16 @@ function setSyncStatus(s){
   // 'synced'/default: no extra class (green base style)
 }
 
+let _syncing=false;
 async function doSync(){
   if(!_sheetsUrl){ showToast('Set Sheets URL in Settings',true); return; }
+  if(_syncing) return;
+  _syncing=true;
   setSyncStatus('syncing');
   try{
     await awaitInflight();  // let writes already sent reach the sheet first
     await flushPushQueue(); // replay unsent local changes before overwriting from Sheets
+    _pullActive=true; _landedDuringPull=[];
     const r=await fetch(_sheetsUrl + '?t=' + Date.now(), { method:'GET', redirect:'follow', cache:'no-store' });
     if(!r.ok) throw new Error('HTTP '+r.status);
     const text=await r.text();
@@ -537,6 +574,10 @@ async function doSync(){
     ongoing  = normOngoing(d.ongoing||[]);
     wishlist = normWishlist(d.wishlist||[]);
     upcoming = normUpcoming(d.upcoming||[]);
+    dedupeById();
+    // Anything saved while this pull was running (or still unconfirmed) is not
+    // in the snapshot we just received — put it back so it doesn't vanish.
+    applyPendingWrites();
     saveCache();
     const _fixed=reconcileAllOngoing();
     setSyncStatus('synced');
@@ -547,17 +588,44 @@ async function doSync(){
   }catch(e){
     setSyncStatus('error');
     showToast('⚠ '+(e.message||'Sync failed'),true);
-  }
+  }finally{ _syncing=false; _pullActive=false; }
 }
 
 // ── Offline push queue — failed writes retry before the next pull ──
 const PUSH_QUEUE_KEY='sc:pushQueue';
 function _loadQueue(){ try{ return JSON.parse(localStorage.getItem(PUSH_QUEUE_KEY)||'[]'); }catch{ return []; } }
 function _saveQueue(q){ localStorage.setItem(PUSH_QUEUE_KEY,JSON.stringify(q)); }
-function enqueuePush(job){
-  const q=_loadQueue().filter(j=>!(j.sheet===job.sheet&&String(j.id)===String(job.id)));
-  q.push(job); _saveQueue(q);
-  showToast('📥 Change queued — will retry on sync ('+q.length+' pending)',true);
+// Every write is journalled here BEFORE it is sent and removed only when the
+// sheet confirms it. So a reload, a dropped connection or a pull that overlaps
+// the save can never lose it: it is replayed, and re-applied locally after pulls.
+let _pullActive=false, _landedDuringPull=[];
+function _jobKey(j){ return j.sheet+'|'+String(j.id); }
+function journalAdd(job){
+  job.ts=Date.now()+Math.random();
+  const q=_loadQueue().filter(j=>_jobKey(j)!==_jobKey(job));
+  q.push(job); _saveQueue(q); return job;
+}
+function journalDone(job){
+  _saveQueue(_loadQueue().filter(j=>!(_jobKey(j)===_jobKey(job)&&j.ts===job.ts)));
+  if(_pullActive) _landedDuringPull.push(job);
+}
+function _arrFor(sheet){
+  return {ENTRIES:[()=>entries,v=>entries=v],ONGOING:[()=>ongoing,v=>ongoing=v],
+          WISHLIST:[()=>wishlist,v=>wishlist=v],UPCOMING:[()=>upcoming,v=>upcoming=v]}[sheet];
+}
+function applyPendingWrites(){
+  [..._landedDuringPull,..._loadQueue()].forEach(job=>{
+    const a=_arrFor(job.sheet); if(!a) return;
+    const rest=a[0]().filter(x=>String(x.id)!==String(job.id));
+    a[1](job.op==='delete'?rest:[...rest,job.data]);
+  });
+  _landedDuringPull=[];
+}
+function dedupeById(){
+  [['ENTRIES'],['ONGOING'],['WISHLIST'],['UPCOMING']].forEach(([s])=>{
+    const a=_arrFor(s), seen=new Set();
+    a[1](a[0]().filter(x=>{ const k=String(x.id); if(seen.has(k)) return false; seen.add(k); return true; }));
+  });
 }
 // Retry on redirect/echo failures (Google 404s these intermittently). Writes
 // are idempotent so repeating is safe; script-reported errors are not retried.
@@ -584,11 +652,10 @@ async function flushPushQueue(){
   while(q.length){
     const job=q[0];
     try{
-      await _post(job.op==='delete'?{op:'delete',sheet:job.sheet,id:job.id}:{op:'upsert',sheet:job.sheet,data:job.data});
-      q.shift(); _saveQueue(q);
-    }catch(e){ showToast('⚠ '+q.length+' queued change'+(q.length>1?'s':'')+' still unsent',true); return; }
+      await _post(job.op==='delete'?{op:'delete',sheet:job.sheet,id:job.id}:{op:'upsert',sheet:job.sheet,data:toSheetRow(job.sheet,job.data)});
+      q.shift(); journalDone(job);
+    }catch(e){ showToast('⚠ '+q.length+' change'+(q.length>1?'s':'')+' not sent yet — will retry on next sync',true); return; }
   }
-  showToast('✓ Queued changes synced');
 }
 // In-flight writes: a pull must wait for these, or it can overwrite local
 // state with sheet data from before a write we've already sent.
@@ -598,16 +665,18 @@ async function awaitInflight(){ if(_inflight.size) await Promise.allSettled([...
 
 async function pushUpsert(sheet, data){
   if(!_sheetsUrl) return;
+  const job=journalAdd({op:'upsert',sheet,id:data.id,data});
   return _track((async()=>{
-    try{ await _post({op:'upsert',sheet,data}); setSyncStatus('synced'); }
-    catch{ setSyncStatus('error'); enqueuePush({op:'upsert',sheet,id:data.id,data}); }
+    try{ await _post({op:'upsert',sheet,data:toSheetRow(sheet,data)}); journalDone(job); setSyncStatus('synced'); }
+    catch{ setSyncStatus('error'); showToast('📥 Saved on this phone — will send on next sync',true); }
   })());
 }
 async function pushDelete(sheet, id){
   if(!_sheetsUrl) return;
+  const job=journalAdd({op:'delete',sheet,id});
   return _track((async()=>{
-    try{ await _post({op:'delete',sheet,id}); }
-    catch{ enqueuePush({op:'delete',sheet,id}); }
+    try{ await _post({op:'delete',sheet,id}); journalDone(job); }
+    catch{ setSyncStatus('error'); }
   })());
 }
 
@@ -691,6 +760,7 @@ function autoMergeUpcoming(){
     if(o.airDay!==''&&o.firstAirDate) return;
     const upd={...o,airDay:u.airDay,firstAirDate:u.firstAirDate,
       epsPerWeek:u.epsPerWeek||'1',premiereEps:u.premiereEps||'1',startEp:u.startEp||'1',
+      epDates:{...(u.epDates||{})},
       totalEp:o.totalEp||u.totalEp||''};
     ongoing=ongoing.map(x=>String(x.id)===String(o.id)?upd:x);
     pushUpsert('ONGOING',upd);
@@ -766,13 +836,14 @@ function renderWatchLog(){
     const evs=entMap[ymd]||[];
     const isToday=ymd===today;
     const isSel=ymd===_calSelDay;
-    html+=`<div class="cal-day${isToday?' today':''}${isSel?' today':''}" onclick="calSelectDay('${ymd}')">
+    html+=`<div class="cal-day${isToday?' today':''}${isSel?' sel':''}" onclick="calSelectDay('${ymd}')">
       <div class="cal-day-num">${d}</div>
       ${evs.slice(0,4).map(e=>`<span class="cal-dot${e.type==='Movie'?' movie':''}"></span>`).join('')}
     </div>`;
   }
   document.getElementById('cal-body').innerHTML=html;
   if(_calSelDay) renderCalDetail(_calSelDay);
+  else document.getElementById('cal-detail').innerHTML='';
 }
 
 function calSelectDay(ymd){
@@ -783,8 +854,15 @@ function calSelectDay(ymd){
 function renderCalDetail(ymd){
   const evs=entries.filter(e=>toYMD(e.date)===ymd);
   const det=document.getElementById('cal-detail');
-  if(!evs.length){ det.innerHTML=''; return; }
-  det.innerHTML=`<div class="card"><div style="font-family:'Fraunces',serif;font-size:15px;font-weight:700;margin-bottom:10px;">${fmtDate(ymd)} <span style="font-weight:400;font-size:12px;color:var(--ink-dim);">${evs.length} entr${evs.length===1?'y':'ies'}</span></div>`+
+  if(!evs.length){
+    det.innerHTML=`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div><div style="font-family:'Fraunces',serif;font-size:15px;font-weight:700;">${fmtDate(ymd)}</div>
+      <div style="font-size:12px;color:var(--ink-dim);">Nothing logged</div></div>
+      <button class="btn btn-sm btn-primary" onclick="openAddModal()">+ Add entry</button></div>`;
+    return;
+  }
+  det.innerHTML=`<div class="card"><div style="font-family:'Fraunces',serif;font-size:15px;font-weight:700;margin-bottom:10px;">${fmtDate(ymd)} <span style="font-weight:400;font-size:12px;color:var(--ink-dim);">${evs.length} entr${evs.length===1?'y':'ies'}</span>
+      <button class="btn btn-sm btn-primary" style="float:right;margin-top:-4px;" onclick="openAddModal()">+ Add</button></div>`+
     evs.map(e=>{
       const ep=e.episodeTo?`Ep ${e.episode}–${e.episodeTo}`:e.episode?`Ep ${e.episode}`:'';
       const sub=[e.platform,e.season?'S'+e.season:'',ep].filter(Boolean).join(' · ');
@@ -1138,7 +1216,7 @@ function renderUpcoming(){
     const total=parseInt(s.totalEp)||0;
     if(!total) return false;
     const base=Math.max(1,parseInt(s.startEp)||1);
-    const last=epDateCalc(s.firstAirDate,Number(s.airDay),total-base+1,s.epsPerWeek,s.premiereEps);
+    const last=epDateFor(s,total);
     return !!last&&last<todayYMD();
   }
   function autoWishlist(list){
@@ -1173,7 +1251,7 @@ function renderUpcoming(){
     const cap=total||(start+7);
     let last='';
     for(let ep=start;ep<=cap;ep++){
-      const d=epDateCalc(s.firstAirDate,Number(s.airDay),ep-base+1,s.epsPerWeek,s.premiereEps);
+      const d=epDateFor(s,ep);
       if(!d) continue;
       last=d;
       if(d>=todayYMD()) return d;
@@ -1191,7 +1269,7 @@ function renderUpcoming(){
     const cap=tot||(start+7); // no total known → show next 8 episodes
     let rows='';
     for(let ep=start;ep<=cap;ep++){
-      const d=epDateCalc(firstAirDate,airDay,ep-base+1,s.epsPerWeek,s.premiereEps); if(!d) continue;
+      const d=epDateFor(s,ep); if(!d) continue;
       const past=d<today, istoday=d===today, days=daysUntil(d);
       rows+=`<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;">
         <span style="color:${past?'var(--ink-dim)':istoday?'var(--accent)':'var(--ink)'};">Ep ${ep}</span>
@@ -1199,7 +1277,7 @@ function renderUpcoming(){
           ? `<input id="ep-date-input" type="date" value="${d}" onchange="commitEpDateEdit('${ongId?'og':'up'}','${s.id}',${ep})" onblur="setTimeout(()=>{if(_epEditKey)cancelEpDateEdit();},150)" style="font-family:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--accent);border-radius:5px;"/>`
           : _editing
             ? `<span onclick="startEpDateEdit('${ongId?'og':'up'}','${s.id}',${ep})" style="border-bottom:1px dashed var(--accent);color:var(--accent);">${fmtDate(d)} ✎</span>`
-            : fmtDate(d)}</span>
+            : fmtDate(d)}${(s.epDates||{})[ep]?' 📌':''}</span>
         <span style="color:${past?'var(--ink-dim)':'var(--green)'};font-weight:600;">${past?'Aired':istoday?'🎉 Today':'in '+days+'d'}</span>
       </div>`;
     }
@@ -1207,7 +1285,7 @@ function renderUpcoming(){
     let logBtn='';
     if(ongId){
       const nextEp=Math.max(base,parseInt(currentEp||0)+1);
-      const nd=epDateCalc(firstAirDate,airDay,nextEp-base+1,s.epsPerWeek,s.premiereEps);
+      const nd=epDateFor(s,nextEp);
       if(nd&&nd<=today&&(!tot||nextEp<=tot)){
         logBtn=`<button class="btn btn-sm btn-primary" style="margin-top:8px;" onclick="logNextEp('${ongId}')">▶ Log Ep ${nextEp}</button>`;
       }
@@ -1224,7 +1302,7 @@ function renderUpcoming(){
         </div>
         ${editBtn}
       </div>
-      ${_editing?`<div style="font-size:11px;color:var(--accent);background:var(--accentTint);border-radius:6px;padding:6px 8px;margin-top:8px;">Tap any date to change it — later episodes shift to follow.</div>`:''}
+      ${_editing?`<div style="font-size:11px;color:var(--accent);background:var(--accentTint);border-radius:6px;padding:6px 8px;margin-top:8px;">Tap any date to change it. Episodes after it follow weekly from the new date; earlier ones stay put.${Object.keys(s.epDates||{}).length?` <button class="btn btn-sm btn-secondary" style="margin-top:6px;display:block;" onclick="clearEpDates('${ongId?'og':'up'}','${s.id}')">↺ Reset to weekly schedule</button>`:''}</div>`:''}
       <div style="margin-top:8px;">${rows||'<div style="font-size:12px;color:var(--ink-dim);">No upcoming episodes.</div>'}</div>
       ${logBtn}
     </div>`;
@@ -1257,7 +1335,7 @@ function renderUpcoming(){
       const start=Math.max(base,parseInt(sh.currentEp||0)+1);
       const cap=tot||200; // open-ended when total unknown
       for(let ep=start;ep<=cap;ep++){
-        const d=epDateCalc(sh.firstAirDate,Number(sh.airDay),ep-base+1,sh.epsPerWeek,sh.premiereEps); if(!d) continue;
+        const d=epDateFor(sh,ep); if(!d) continue;
         if(!tot&&d>=viewEnd) break;
         (calMap[d]=calMap[d]||[]).push({title:sh.title,ep,isRelease:false,src:sh._src,srcId:sh.id});
       }
@@ -1511,8 +1589,9 @@ function openEditEntryModal(id){
   _entryRating=Number(e?.rating)||0; buildEntryModal(e);
 }
 
-function buildEntryModal(e){
-  const today=todayYMD();
+function buildEntryModal(e, keepDate){
+  // New entries land on the day picked in the calendar (if any), else today
+  const today=keepDate||((_currentTab==='watchlog'&&_calSelDay)?_calSelDay:todayYMD());
   openModal(e?'Edit Entry':'Add Entry',`
     ${(!e && ongoing.some(o=>!o.completed&&!o.givenUp)) ? `<div class="field"><label>Currently Watching — tap to fill</label>
       <div style="display:flex;flex-wrap:wrap;gap:5px;max-height:132px;overflow-y:auto;">
@@ -1534,7 +1613,7 @@ function buildEntryModal(e){
         <div class="field"><label>Ep To</label><input id="en-epto" type="number" min="1" value="${e?.episodeTo||''}" placeholder="opt."/></div>
       </div>
     </div>
-    <div class="field"><label>Date Watched</label><input id="en-date" type="date" value="${e?.date||today}"/></div>
+    <div class="field"><label>Date Watched</label><input id="en-date" type="date" value="${toYMD(e?.date)||today}"/></div>
     <div class="field"><label>Rating (optional)</label>
       <div class="stars-row" id="en-stars">${[1,2,3,4,5].map(n=>`<button class="star-btn${n<=_entryRating?' on':''}" onclick="setEntryRating(${n})">${n<=_entryRating?'★':'☆'}</button>`).join('')}</div>
     </div>
@@ -1589,7 +1668,7 @@ function watchingChipsHtml(){
 
 // Recompute a Watching row's currentEp from the actual log entries, so editing
 // or deleting an entry keeps progress honest (not just adding one).
-function reconcileOngoing(title,season){
+function reconcileOngoing(title, season, raiseOnly) {
   const k=String(title||'').trim().toLowerCase(), s=String(season||'');
   if(!k) return null;
   const o=ongoing.find(x=>String(x.title||'').trim().toLowerCase()===k
@@ -1603,6 +1682,7 @@ function reconcileOngoing(title,season){
     const n=Math.max(parseInt(e.episode)||0,parseInt(e.episodeTo)||0);
     if(n>max) max=n;
   });
+  if(raiseOnly && max <= (parseInt(o.currentEp)||0)) return null; // shows with no log entries keep the progress you typed
   const want=max?String(max):'';
   if(want===String(o.currentEp||'')) return null;
   const u={...o,currentEp:want};
@@ -1613,8 +1693,8 @@ function reconcileOngoing(title,season){
 // Make every Watching counter agree with the log; push any that drifted.
 function reconcileAllOngoing(){
   const fixed=[];
-  ongoing.filter(o=>o.completedType!=='Movie'&&!o.givenUp).forEach(o=>{
-    const r=reconcileOngoing(o.title,o.season); if(r) fixed.push(r);
+  ongoing.filter(o=>o.completedType!=='Movie'&&!o.givenUp&&!o.completed).forEach(o=>{
+    const r=reconcileOngoing(o.title,o.season,true); if(r) fixed.push(r);
   });
   if(fixed.length){ saveCache(); fixed.forEach(r=>pushUpsert('ONGOING',r)); }
   return fixed.length;
@@ -1711,6 +1791,10 @@ function saveEntry(addAnother){
     date, notes:document.getElementById('en-notes').value,
     rating:_entryRating||''
   };
+  if(!_editEntryId){
+    const k=x=>[String(x.title||'').trim().toLowerCase(),x.type,String(x.season||''),String(x.episode||''),String(x.episodeTo||''),toYMD(x.date)].join('|');
+    if(entries.some(x=>k(x)===k(entry)) && !confirm('This exact entry is already logged for '+fmtDate(date)+'. Save it again?')) return;
+  }
   const _prev=_editEntryId?entries.find(e=>String(e.id)===String(_editEntryId)):null;
   const _prevKey=_prev?{title:_prev.title,season:_prev.season,type:_prev.type}:null;
   if(_editEntryId){ entries=entries.map(e=>String(e.id)===String(_editEntryId)?entry:e); }
@@ -1726,7 +1810,7 @@ function saveEntry(addAnother){
   }
   removeFromWishlistByTitle(entry.title);
   saveCache(); pushUpsert('ENTRIES',entry);
-  if(addAnother===true){ showToast('✓ Saved — add another'); _editEntryId=null; _entryRating=0; buildEntryModal(null); }
+  if(addAnother===true){ showToast('✓ Saved — add another'); _editEntryId=null; _entryRating=0; buildEntryModal(null, date); }
   else { closeModal(); showToast('✓ Saved'); }
   if(_currentTab==='watchlog') renderWatchLog();
 }
@@ -1740,7 +1824,7 @@ function deleteEntry(id){
     if(r) pushUpsert('ONGOING',r);
   }
   saveCache(); pushDelete('ENTRIES',id);
-  showToast('Deleted'); renderWatchLog(); _calSelDay=null;
+  showToast('Deleted'); renderWatchLog();
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2113,6 +2197,11 @@ function startEpDateEdit(src,id,ep){
   if(inp){ inp.focus(); if(inp.showPicker) try{inp.showPicker();}catch(e){} }
 }
 function cancelEpDateEdit(){ _epEditKey=null; renderUpcoming(); }
+function _saveSchedRow(src,id,upd){
+  if(src==='og'){ ongoing=ongoing.map(x=>String(x.id)===String(id)?upd:x); pushUpsert('ONGOING',upd); }
+  else { upcoming=upcoming.map(x=>String(x.id)===String(id)?upd:x); pushUpsert('UPCOMING',upd); }
+  saveCache();
+}
 function commitEpDateEdit(src,id,ep){
   const inp=document.getElementById('ep-date-input');
   const val=inp?inp.value:'';
@@ -2120,19 +2209,19 @@ function commitEpDateEdit(src,id,ep){
   const list=src==='og'?ongoing:upcoming;
   const row=list.find(x=>String(x.id)===String(id));
   if(!row){ cancelEpDateEdit(); return; }
-  const base=Math.max(1,parseInt(row.startEp)||1);
-  const epw=Math.max(1,parseInt(row.epsPerWeek)||1);
-  const prem=Math.max(1,parseInt(row.premiereEps)||1);
-  const n=ep-base+1;
-  const weeks=n<=prem?0:Math.floor((n-prem-1)/epw)+1;
-  const d=new Date(val+'T12:00:00');
-  d.setDate(d.getDate()-weeks*7);
-  const newFirst=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const upd={...row,firstAirDate:newFirst,airDay:new Date(val+'T12:00:00').getDay()};
-  if(src==='og'){ ongoing=ongoing.map(x=>String(x.id)===String(id)?upd:x); pushUpsert('ONGOING',upd); }
-  else { upcoming=upcoming.map(x=>String(x.id)===String(id)?upd:x); pushUpsert('UPCOMING',upd); }
-  saveCache(); _epEditKey=null;
-  showToast('✓ Ep '+ep+' set — later episodes shifted'); renderUpcoming();
+  const epDates={...(row.epDates||{})};
+  delete epDates[ep];
+  // Putting an episode back where the schedule would have it simply unpins it
+  if(epDateFor({...row,epDates},ep)!==val) epDates[ep]=val;
+  _saveSchedRow(src,id,{...row,epDates});
+  _epEditKey=null;
+  showToast('✓ Ep '+ep+' set — later episodes follow weekly from there'); renderUpcoming();
+}
+function clearEpDates(src,id){
+  const list=src==='og'?ongoing:upcoming;
+  const row=list.find(x=>String(x.id)===String(id)); if(!row) return;
+  _saveSchedRow(src,id,{...row,epDates:{}});
+  showToast('↺ Back to the regular weekly schedule'); renderUpcoming();
 }
 function upScheduleToggle(on){
   const inner=document.getElementById('up-schedule-inner');
@@ -2166,6 +2255,7 @@ function saveUpcoming(){
     startEp:String(Math.max(1,parseInt(document.getElementById('up-startep')?.value)||1)),
     addedAt:_editUpcomingId?((upcoming.find(u=>String(u.id)===String(_editUpcomingId))||{}).addedAt||''):todayYMD(),
     archived:_editUpcomingId?!!(upcoming.find(u=>String(u.id)===String(_editUpcomingId))||{}).archived:false,
+    epDates:_editUpcomingId?((upcoming.find(u=>String(u.id)===String(_editUpcomingId))||{}).epDates||{}):{},
     notes:document.getElementById('up-notes').value
   };
   if(_editUpcomingId){ upcoming=upcoming.map(u=>String(u.id)===String(_editUpcomingId)?item:u); }
