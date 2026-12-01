@@ -247,6 +247,94 @@ html[data-theme="olive"]{
 /* iOS Safari zooms in on focus when a field's text is under 16px, and never zooms back */
 input,select,textarea{font-size:16px!important;}
 .cal-day.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;}
+
+/* ═══ v5.9 polish (B) — same colours, same layout, tidier finish ═══ */
+
+/* Header: lighter rule */
+#header{border-bottom-color:var(--borderFaint);}
+#header-sub{opacity:.85;}
+
+/* Cards: softer edge + gentle lift instead of a hard outline */
+.card,.show-card,.stat-card{border-color:var(--borderFaint);border-radius:var(--rCard);box-shadow:var(--shadowCard);}
+.show-card{padding:15px 16px;}
+
+/* "TV Show / Movie" badge: back inside the app's own palette (was a bright blue/green) */
+.type-badge{font-weight:700;letter-spacing:.02em;padding:3px 9px;}
+.type-badge.tv{background:var(--accentTint);color:var(--accentHover);}
+.type-badge.movie{background:var(--matchaTint);color:var(--matchaText);}
+
+/* Buttons: one height, one radius */
+.btn-sm{height:32px;padding:0 13px;border-radius:9px;display:inline-flex;align-items:center;gap:4px;}
+.btn-secondary{border-color:var(--accentTintBorder);}
+.btn-ghost{border-color:var(--borderFaint);}
+
+/* Progress: a touch thicker so it reads at a glance */
+.progress-wrap{height:6px;background:var(--bgSubtle);margin-top:8px;}
+.progress-bar{height:6px;}
+
+/* Search + pills */
+.search-wrap input{border-color:var(--borderFaint);border-radius:12px;box-shadow:var(--shadowCard);}
+.pill{padding:5px 12px;background:var(--bgCard);border:1px solid var(--borderFaint);}
+.pill.active{border-color:var(--accent);}
+
+/* Watch Log calendar: quiet empty days, tinted days with entries */
+.cal-grid{gap:4px;}
+.cal-day{border-color:transparent;background:var(--bgCard);border-radius:10px;}
+.cal-day:has(.cal-dot){background:var(--accentTint);}
+.cal-day.today{border-color:var(--accent);background:var(--bgCard);}
+.cal-nav-btn{border-color:var(--borderFaint);border-radius:10px;}
+
+/* Stats bars match progress bars */
+.bar-track,.bar-fill{height:7px;}
+.bar-track{background:var(--bgSubtle);}
+
+/* Form fields */
+.field input,.field select,.field textarea{background:var(--bgCard);border-color:var(--borderFaint);}
+
+
+/* Header: soft frosted bar */
+#header{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
+#header-title{font-size:21px;letter-spacing:-.01em;}
+
+/* Card titles a hair larger; meta in mid tone so it isn't washed out */
+.show-card-title{font-size:16px;letter-spacing:-.005em;}
+.show-card-meta{color:var(--textMid);font-size:12px;}
+.show-card-rating{letter-spacing:.5px;font-size:11px;}
+
+/* Watching actions: +1 Ep stays the hero; the rest step back */
+.show-card-actions{gap:6px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--borderFaint);}
+.show-card-actions .btn-secondary{background:var(--accentTint);border-color:transparent;color:var(--accentHover);}
+.show-card-actions .btn-ghost{margin-left:auto;background:transparent;}
+.btn-primary{box-shadow:0 1px 0 rgba(0,0,0,.04),0 4px 10px -4px var(--accentLight);}
+
+/* Progress: rounded ends, accent gradient within the same hue */
+.progress-wrap{height:7px;}
+.progress-bar{height:7px;background:linear-gradient(90deg,var(--accentLight),var(--accent));}
+
+/* Section headings (month groups, etc.) get a thin rule */
+#completed-list > div[style*="Fraunces"]{display:flex;align-items:center;gap:10px;}
+#completed-list > div[style*="Fraunces"]::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* Calendar: bigger day numbers, dots become short dashes */
+.cal-day{min-height:56px;padding:5px;}
+.cal-day-num{font-size:11px;color:var(--textMid);}
+.cal-dot{width:10px;height:4px;border-radius:2px;margin:1px 1px 0 0;}
+.cal-day.sel{background:var(--accentTint);}
+
+/* Stats tiles */
+.stat-num{font-size:32px;line-height:1.05;}
+.stat-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
+.bar-fill{background:linear-gradient(90deg,var(--accentLight),var(--accent));}
+
+/* Drawer: active item as a soft rounded pill with an accent edge */
+.drawer-item{margin:2px 10px;width:calc(100% - 20px);border-radius:12px;padding:12px 14px;}
+.drawer-item.active{box-shadow:inset 3px 0 0 var(--accent);}
+
+/* Bottom sheet */
+#modal-sheet{border-radius:24px 24px 0 0;}
+#modal-title{font-size:21px;}
+.field label{color:var(--textMid);}
+
 </style>
 </head>
 <body>
@@ -257,7 +345,7 @@ input,select,textarea{font-size:16px!important;}
     <button class="icon-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
     <div style="flex:1;">
       <div id="header-title">Screen<em>time</em></div>
-      <div id="header-sub">your watch journal · v5.8</div>
+      <div id="header-sub">your watch journal · v5.9</div>
     </div>
     <div id="sync-dot" title="Sync status"></div>
     <button class="icon-btn" onclick="doSync()" aria-label="Sync">↻</button>
@@ -271,7 +359,7 @@ input,select,textarea{font-size:16px!important;}
   <div id="drawer">
     <div id="drawer-header">
       <div id="drawer-title">Screen<em>time</em></div>
-      <div id="drawer-version">v5.8 · mobile · Nov 2026</div>
+      <div id="drawer-version">v5.9 · mobile · Dec 2026</div>
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button class="sw" id="sw-rose" onclick="setTheme('rose')" style="background:#ac6058;" aria-label="Clay rose"></button>
         <button class="sw" id="sw-terracotta" onclick="setTheme('terracotta')" style="background:#c2542f;" aria-label="Terracotta"></button>
@@ -1376,15 +1464,15 @@ function renderUpcoming(){
       const ymd=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
       const evs=calMap[ymd]||[];
       const isToday=ymd===today, isPast=ymd<today;
-      cells+=`<div onclick="openUpcomingModal(null,'${ymd}')" style="cursor:pointer;min-height:52px;border-radius:6px;padding:3px;border:1px solid ${isToday?'var(--accent)':'var(--border)'};background:${isToday?'var(--accentTint)':isPast?'var(--bgSubtle)':'#fff'};">
+      cells+=`<div onclick="openUpcomingModal(null,'${ymd}')" style="cursor:pointer;min-height:58px;min-width:0;border-radius:8px;padding:4px;border:1px solid ${isToday?'var(--accent)':'var(--borderFaint)'};background:${isToday?'var(--accentTint)':isPast?'var(--bgSubtle)':'var(--bgCard)'};">
         <div style="font-size:10px;font-weight:${isToday?'700':'400'};color:${isToday?'var(--accent)':isPast?'var(--ink-dim)':'var(--ink)'};">${d}</div>
         ${evs.map(ev=>{
           const click=ev.src?`onclick="event.stopPropagation();${ev.src==='up'?'openUpcomingModal':'openOngoingModal'}('${ev.srcId}')"`:'';
-          if(!ev.isRelease) return `<div ${click} style="font-size:8px;background:var(--accent);color:var(--onAccent);border-radius:3px;padding:1px 3px;margin-top:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${esc(ev.title.length>7?ev.title.slice(0,6)+'…':ev.title)} ${ev.epLabel||('E'+ev.ep)}</div>`;
+          if(!ev.isRelease) return `<div ${click} style="font-size:8px;background:var(--accent);color:var(--onAccent);border-radius:4px;padding:2px 3px;margin-top:2px;line-height:1.15;overflow-wrap:anywhere;">${esc(ev.title.length>7?ev.title.slice(0,6)+'…':ev.title)} ${ev.epLabel||('E'+ev.ep)}</div>`;
           const isMv=ev.type==='Movie', isCin=ev.platform==='Cinema';
           const bg=isMv?(isCin?'var(--danger)':'var(--giveUp)'):'var(--matcha)';
           const ic=isMv?(isCin?'🍿':'🎬'):'📺';
-          return `<div ${click} style="font-size:8px;background:${bg};color:var(--onAccent);border-radius:3px;padding:1px 3px;margin-top:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${ic}${esc(ev.title.length>6?ev.title.slice(0,5)+'…':ev.title)}</div>`;
+          return `<div ${click} style="font-size:8px;background:${bg};color:var(--onAccent);border-radius:4px;padding:2px 3px;margin-top:2px;line-height:1.15;overflow-wrap:anywhere;">${ic}${esc(ev.title.length>6?ev.title.slice(0,5)+'…':ev.title)}</div>`;
         }).join('')}
       </div>`;
     }
@@ -1396,10 +1484,10 @@ function renderUpcoming(){
         <div style="flex:1;text-align:center;font-family:'Fraunces',serif;font-size:14px;font-weight:700;">${MONTHS_N[m]} ${y}</div>
         <button class="btn btn-sm btn-secondary" onclick="_upCalM++;if(_upCalM>11){_upCalM=0;_upCalY++;}renderUpcoming();">›</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:3px;">
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:3px;">
         ${['S','M','T','W','T','F','S'].map(d=>`<div style="text-align:center;font-size:9px;font-weight:700;color:var(--ink-dim);">${d}</div>`).join('')}
       </div>
-      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">${cells}</div>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;">${cells}</div>
       <div style="font-size:9px;color:var(--ink-dim);margin-top:6px;">💡 Tap a day to add · tap a show to edit</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
         ${[['var(--accent)','Weekly ep'],['var(--matcha)','📺 TV'],['var(--giveUp)','🎬 Movie'],['var(--danger)','🍿 Cinema']]
@@ -1707,13 +1795,15 @@ function updateOngoingFromEntry(entry){
     const m=ongoing.find(o=>key(o.title)===key(entry.title)&&o.completedType==='Movie');
     if(m){
       if(!m.completed){ const u={...m,completed:true,completedDate:entry.date||todayYMD()};
-        ongoing=ongoing.map(o=>String(o.id)===String(m.id)?u:o); pushUpsert('ONGOING',u); }
+        ongoing=ongoing.map(o=>String(o.id)===String(m.id)?u:o); pushUpsert('ONGOING',u); _pendingReviewId=u.id; }
+      else if(!m.score&&!_editEntryId) _pendingReviewId=m.id;
     } else {
       const item={id:Date.now()+Math.random(),title:entry.title,completedType:'Movie',platform:entry.platform||'',
         season:'',currentEp:'',totalEp:'',airingStatus:'',completed:true,completedDate:entry.date||todayYMD(),
         givenUp:false,givenUpDate:'',givenUpReason:'',score:null,review:'',notes:'',posterUrl:'',airDay:'',firstAirDate:''};
       item.updatedAt=new Date().toISOString();
       ongoing.push(item); pushUpsert('ONGOING',item);
+      _pendingReviewId=item.id;
     }
     return;
   }
@@ -1727,7 +1817,7 @@ function updateOngoingFromEntry(entry){
       if(entry.totalEp&&!o.totalEp) u.totalEp=String(entry.totalEp);
       const tot=Number(u.totalEp)||0;
       if(tot>0&&epMax>=tot&&!u.completed){ u.completed=true; u.completedDate=entry.date||todayYMD(); u.airingStatus='';
-        setTimeout(()=>openReviewSheet(u.id),400); }
+        _pendingReviewId=u.id; }
       ongoing=ongoing.map(x=>String(x.id)===String(o.id)?u:x); pushUpsert('ONGOING',u);
     }
   } else if(!ongoing.some(x=>key(x.title)===key(entry.title)&&String(x.season)===String(entry.season))){
@@ -1810,8 +1900,9 @@ function saveEntry(addAnother){
   }
   removeFromWishlistByTitle(entry.title);
   saveCache(); pushUpsert('ENTRIES',entry);
-  if(addAnother===true){ showToast('✓ Saved — add another'); _editEntryId=null; _entryRating=0; buildEntryModal(null, date); }
-  else { closeModal(); showToast('✓ Saved'); }
+  const _rev=_pendingReviewId; _pendingReviewId=null;
+  if(addAnother===true){ showToast(_rev?'🎉 Finished! Rate it from Completed':'✓ Saved — add another'); _editEntryId=null; _entryRating=0; buildEntryModal(null, date); }
+  else { closeModal(); showToast('✓ Saved'); if(_rev) setTimeout(()=>openReviewSheet(_rev),350); }
   if(_currentTab==='watchlog') renderWatchLog();
 }
 
@@ -1831,6 +1922,7 @@ function deleteEntry(id){
 // ONGOING (WATCHING) MODAL
 // ═══════════════════════════════════════════════════════════════
 let _ongoingScore=0, _editOngoingId=null;
+let _pendingReviewId=null; // set when a log finishes a show/movie; the review sheet opens once the entry sheet has closed
 
 function openOngoingModal(id){
   _editOngoingId=id||null;
@@ -1967,7 +2059,8 @@ function logNextEp(id){
   updateOngoingFromEntry(entry);
   saveCache(); pushUpsert('ENTRIES',entry);
   rerender();
-  openEpRateSheet(entry.id, o.title, next, (tot&&next>=tot));
+  const _rev=_pendingReviewId; _pendingReviewId=null;
+  if(_rev) openReviewSheet(_rev); else openEpRateSheet(entry.id, o.title, next, (tot&&next>=tot));
 }
 
 // Small sheet to rate the episode just logged (skippable)
