@@ -249,13 +249,19 @@ input,select,textarea{font-size:16px!important;}
 .cal-day.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;}
 
 /* Up Next */
+.star-field{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:0 0 12px;border:1px solid var(--borderFaint);border-radius:12px;background:var(--bgCard);cursor:pointer;font-size:14px;line-height:1.3;}
+.star-field small{font-size:11px;color:var(--textMid);font-weight:500;}
+.star-field input{position:absolute;opacity:0;width:1px;height:1px;}
+.star-field-box{width:34px;height:34px;flex-shrink:0;border-radius:999px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--textDim);background:var(--bgCard);}
+.star-field input:checked + .star-field-box{background:var(--accentTint);border-color:var(--accentTint);color:var(--accent);}
+.star-field input:focus-visible + .star-field-box{outline:2px solid var(--accent);outline-offset:2px;}
 .star-sec{display:flex;align-items:center;gap:10px;font-family:var(--fontHead);font-weight:700;font-size:16px;margin:18px 2px 10px;}
 .star-sec:first-child{margin-top:4px;}
 .star-sec::after{content:'';flex:1;height:1px;background:var(--border);order:3;}
 .star-count{font-family:var(--fontBody);font-size:11px;font-weight:700;color:var(--textMid);order:2;}
 .star-note{font-size:12px;color:var(--textMid);margin-top:6px;}
-.star-btn{width:32px;height:32px;flex-shrink:0;border:1px solid var(--borderFaint);border-radius:999px;background:var(--bgCard);color:var(--textDim);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
-.star-btn.on{color:var(--airing,#b8862f);border-color:var(--airingTint,#f4ead3);background:var(--airingTint,#f4ead3);}
+.pri-btn{width:32px;height:32px;flex-shrink:0;border:1px solid var(--borderFaint);border-radius:999px;background:var(--bgCard);color:var(--textDim);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
+.pri-btn.on{color:var(--accent);border-color:var(--accentTint);background:var(--accentTint);}
 .upnext{margin:0 0 16px;}
 .upnext-hd{font-family:var(--fontHead);font-weight:700;font-size:16px;margin:0 2px 8px;display:flex;align-items:baseline;gap:8px;}
 .upnext-hd span{font-family:var(--fontBody);font-size:11px;font-weight:700;color:var(--textMid);}
@@ -362,7 +368,7 @@ input,select,textarea{font-size:16px!important;}
     <button class="icon-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
     <div style="flex:1;">
       <div id="header-title">Screen<em>time</em></div>
-      <div id="header-sub">your watch journal · v6.4</div>
+      <div id="header-sub">your watch journal · v6.6</div>
     </div>
     <div id="sync-dot" title="Sync status"></div>
     <button class="icon-btn" onclick="doSync()" aria-label="Sync">↻</button>
@@ -376,7 +382,7 @@ input,select,textarea{font-size:16px!important;}
   <div id="drawer">
     <div id="drawer-header">
       <div id="drawer-title">Screen<em>time</em></div>
-      <div id="drawer-version">v6.4 · mobile · Dec 2026</div>
+      <div id="drawer-version">v6.6 · mobile · Dec 2026</div>
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button class="sw" id="sw-rose" onclick="setTheme('rose')" style="background:#ac6058;" aria-label="Clay rose"></button>
         <button class="sw" id="sw-terracotta" onclick="setTheme('terracotta')" style="background:#c2542f;" aria-label="Terracotta"></button>
@@ -391,7 +397,7 @@ input,select,textarea{font-size:16px!important;}
     <div class="drawer-nav">
       <button class="drawer-item active" onclick="switchTab('watchlog')" data-tab="watchlog"><span class="di-icon">📅</span>Watch Log</button>
       <button class="drawer-item" onclick="switchTab('watching')" data-tab="watching"><span class="di-icon">📺</span>Watching</button>
-      <button class="drawer-item" onclick="switchTab('starred')" data-tab="starred"><span class="di-icon">🌟</span>Starred</button>
+      <button class="drawer-item" onclick="switchTab('starred')" data-tab="starred"><span class="di-icon">💗</span>Loved</button>
       <button class="drawer-item" onclick="switchTab('completed')" data-tab="completed"><span class="di-icon">✅</span>Completed</button>
       <button class="drawer-item" onclick="switchTab('givenup')" data-tab="givenup"><span class="di-icon">💔</span>Given Up</button>
       <button class="drawer-item" onclick="switchTab('wishlist')" data-tab="wishlist"><span class="di-icon">⭐</span>Wishlist</button>
@@ -428,7 +434,7 @@ input,select,textarea{font-size:16px!important;}
 
     <!-- Starred -->
     <div id="tab-starred" class="tab-view">
-      <div class="search-wrap"><input id="search-starred" placeholder="Search starred..." oninput="renderStarred()"/></div>
+      <div class="search-wrap"><input id="search-starred" placeholder="Search loved..." oninput="renderStarred()"/></div>
       <div id="starred-list"></div>
     </div>
 
@@ -1030,7 +1036,22 @@ function upNextItems(){
   return items;
 }
 function starBtn(kind,item,on){
-  return `<button class="star-btn${on?' on':''}" aria-label="${on?'Remove from Up Next':'Add to Up Next'}" aria-pressed="${on}" onclick="event.stopPropagation();togglePriority('${kind}','${item.id}')">${on?'★':'☆'}</button>`;
+  return `<button class="pri-btn${on?' on':''}" aria-label="${on?'Remove from Loved':'Add to Loved'}" aria-pressed="${on}" onclick="event.stopPropagation();togglePriority('${kind}','${item.id}')">${on?'♥':'♡'}</button>`;
+}
+// Star toggle shown in the edit forms
+function starField(on){
+  return `<label class="star-field"><input type="checkbox" id="f-star"${on?' checked':''}/><span class="star-field-box">♥</span><span><b>Loved</b><br><small>A show you're excited about — it goes to Loved and Up Next</small></span></label>`;
+}
+function starFieldValue(){ const el=document.getElementById('f-star'); return el?el.checked:null; }
+// Set or clear a Watching row's star; clearing also clears a starred Upcoming twin
+function setOngoingStar(o,on){
+  const changed=[];
+  if(!on){
+    const k=t=>String(t||'').trim().toLowerCase();
+    upcoming.forEach(u=>{ if(u.priority&&k(u.title)===k(o.title)&&String(u.season||'')===String(o.season||'')){ u.priority=false; changed.push(['UPCOMING',u]); } });
+  }
+  if(!!o.priority!==on){ o.priority=on; changed.push(['ONGOING',o]); }
+  return changed;
 }
 function togglePriority(kind,id){
   const list=kind==='ONGOING'?ongoing:kind==='WISHLIST'?wishlist:upcoming;
@@ -1044,11 +1065,11 @@ function togglePriority(kind,id){
   }
   if(!!it.priority!==!on){ it.priority=!on; changed.push([kind,it]); }
   saveCache(); changed.forEach(([sh,row])=>pushUpsert(sh,row));
-  showToast(on?'Removed from Up Next':'★ Added to Up Next'); rerender();
+  showToast(on?'Removed from Loved':'♥ Added to Loved'); rerender();
 }
 function upNextStrip(){
   const items=upNextItems();
-  if(!items.length) return `<div class="upnext-empty">☆ Star the shows and films you're excited about — in Watching, Wishlist or Upcoming — and they'll wait for you here.</div>`;
+  if(!items.length) return `<div class="upnext-empty">♡ Tap the heart on the shows and films you're excited about — in Watching, Wishlist or Upcoming — and they'll wait for you here.</div>`;
   const today=todayYMD();
   const cards=items.map(({kind,x})=>{
     let sub='', act='';
@@ -1073,7 +1094,7 @@ function upNextStrip(){
       ${act?`<div style="margin-top:8px;">${act}</div>`:''}
     </div>`;
   }).join('');
-  return `<div class="upnext"><div class="upnext-hd">★ Up Next <span>${items.length}</span></div><div class="upnext-row">${cards}</div></div>`;
+  return `<div class="upnext"><div class="upnext-hd">♥ Up Next <span>${items.length}</span></div><div class="upnext-row">${cards}</div></div>`;
 }
 
 // ── Starred tab: everything starred, grouped by where it lives ──
@@ -1089,7 +1110,7 @@ function renderStarred(){
   const items=upNextItems().filter(i=>hit(i.x));
   const el=document.getElementById('starred-list');
   if(!items.length){
-    el.innerHTML=`<div class="empty"><div class="empty-icon">🌟</div><div class="empty-text">${q?'No starred shows match.':'Nothing starred yet. Tap ☆ on a show in Watching, Wishlist or Upcoming — the ones you\'re excited about — and they\'ll gather here.'}</div></div>`;
+    el.innerHTML=`<div class="empty"><div class="empty-icon">💗</div><div class="empty-text">${q?'No loved shows match.':'Nothing here yet. Tap ♡ on a show in Watching, Wishlist or Upcoming — the ones you\'re excited about — and they\'ll gather here.'}</div></div>`;
     return;
   }
   const today=todayYMD();
@@ -2109,6 +2130,7 @@ function openOngoingModal(id){
   _ongoingScore=o?.score||0;
   openModal(o?'Edit Show':'Track a Show',`
     <div class="field"><label>Title</label><input id="ong-title" value="${esc(o?.title||'')}" placeholder="Show or movie title"/></div>
+    ${starField(o?isStarredOngoing(o):false)}
     <div class="grid-2">
       <div class="field"><label>Platform</label><select id="ong-platform">${platOpts(o?.platform)}</select></div>
       <div class="field"><label>Type</label><select id="ong-type" onchange="ongTypeChange()">${typeOpts(o?.completedType)}</select></div>
@@ -2221,7 +2243,9 @@ function saveOngoing(){
   }
   else{ ongoing.push(item); }
   const _pushRow = _editOngoingId ? ongoing.find(o=>String(o.id)===String(_editOngoingId)) : item;
-  saveCache(); pushUpsert('ONGOING',_pushRow);
+  const _star=starFieldValue();
+  const _starChanges=_star===null?[]:setOngoingStar(_pushRow,_star).filter(([sh])=>sh!=='ONGOING');
+  saveCache(); pushUpsert('ONGOING',_pushRow); _starChanges.forEach(([sh,r])=>pushUpsert(sh,r));
   closeModal(); showToast('✓ Saved'); rerender();
 }
 
@@ -2251,14 +2275,14 @@ function openCalendarFeed(){
   const hours=Array.from({length:24},(_,h)=>[String(h),String(h).padStart(2,'0')+':00']);
   openModal('📅 Add to Apple Calendar',
     `<div style="font-size:14px;line-height:1.55;color:var(--textMid);">
-      Every scheduled episode and release in Upcoming shows up in your calendar, with an alert at 9am on the day. Starred shows get a ⭐. It updates by itself when you change dates here.
+      Every scheduled episode and release in Upcoming shows up in your calendar, with an alert at 9am on the day. Loved shows get a ❤️. It updates by itself when you change dates here.
     </div>
-    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">★ Weekly Up Next reminder</div>
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">♥ Weekly Up Next reminder</div>
     <div style="display:flex;gap:8px;">
       <div class="field" style="flex:1;margin:0;"><select id="ics-day" onchange="updateCalendarFeedLink()">${days.map(([v,l])=>`<option value="${v}"${v==='fri'?' selected':''}>${l}</option>`).join('')}</select></div>
       <div class="field" style="flex:1;margin:0;"><select id="ics-at" onchange="updateCalendarFeedLink()">${hours.map(([v,l])=>`<option value="${v}"${v==='19'?' selected':''}>${l}</option>`).join('')}</select></div>
     </div>
-    <div style="font-size:12px;color:var(--textMid);margin-top:4px;">Lists your starred shows. Already subscribed? Changing the day or time needs a fresh subscription.</div>
+    <div style="font-size:12px;color:var(--textMid);margin-top:4px;">Lists your loved shows. Already subscribed? Changing the day or time needs a fresh subscription.</div>
     <a id="ics-sub" class="btn btn-primary" href="${esc(webcal)}" style="display:flex;justify-content:center;align-items:center;margin:14px 0 10px;text-decoration:none;">Subscribe in Calendar</a>
     <div style="font-size:12px;color:var(--textMid);margin-bottom:6px;">If nothing happens, copy this link and add it in Settings › Calendar › Calendar Accounts › Add Account › Other › Add Subscribed Calendar:</div>
     <div class="field" style="margin-bottom:6px;"><input id="ics-url" readonly value="${esc(https)}" onclick="this.select()"/></div>
@@ -2385,6 +2409,7 @@ function openWishModal(id){
   const w=id?wishlist.find(x=>String(x.id)===String(id)):null;
   openModal(w?'Edit Wishlist Item':'Add to Wishlist',`
     <div class="field"><label>Title</label><input id="wl-title" value="${esc(w?.title||'')}" placeholder="Show or movie title"/></div>
+    ${starField(!!w?.priority)}
     <div class="grid-2">
       <div class="field"><label>Type</label><select id="wl-type">${typeOpts(w?.type)}</select></div>
       <div class="field"><label>Platform</label><select id="wl-platform">${platOpts(w?.platform)}</select></div>
@@ -2408,7 +2433,8 @@ function saveWish(){
     notes:document.getElementById('wl-notes').value,
     added:todayYMD()
   };
-  if(_editWishId){ const _o=wishlist.find(w=>String(w.id)===String(_editWishId)); if(_o&&_o.priority) item.priority=true; wishlist=wishlist.map(w=>String(w.id)===String(_editWishId)?item:w); }
+  { const _st=starFieldValue(); if(_st!==null) item.priority=_st; else if(_editWishId){ const _o=wishlist.find(w=>String(w.id)===String(_editWishId)); if(_o&&_o.priority) item.priority=true; } }
+  if(_editWishId){ wishlist=wishlist.map(w=>String(w.id)===String(_editWishId)?item:w); }
   else{ wishlist.push(item); }
   saveCache(); pushUpsert('WISHLIST',item);
   closeModal(); showToast('✓ Saved'); rerender();
@@ -2445,6 +2471,7 @@ function openUpcomingModal(id,prefillDate){
   const u=id?upcoming.find(x=>String(x.id)===String(id)):null;
   openModal(u?'Edit Upcoming':'Add Upcoming',`
     <div class="field"><label>Title</label><input id="up-title" value="${esc(u?.title||'')}" placeholder="Show or movie title"/></div>
+    ${starField(u?(upcomingActiveWatch(u)?isStarredOngoing(upcomingActiveWatch(u)):!!u.priority):false)}
     <div class="grid-2">
       <div class="field"><label>Type</label><select id="up-type" onchange="upTypeChange()">${typeOpts(u?.type)}</select></div>
       <div class="field"><label>Platform</label><select id="up-platform">${platOpts(u?.platform)}</select></div>
@@ -2573,9 +2600,16 @@ function saveUpcoming(){
     epDates:_editUpcomingId?((upcoming.find(u=>String(u.id)===String(_editUpcomingId))||{}).epDates||{}):{},
     notes:document.getElementById('up-notes').value
   };
-  if(_editUpcomingId){ const _o=upcoming.find(u=>String(u.id)===String(_editUpcomingId)); if(_o&&_o.priority) item.priority=true; upcoming=upcoming.map(u=>String(u.id)===String(_editUpcomingId)?item:u); }
+  const _ust=starFieldValue(), _uw=upcomingActiveWatch(item);
+  let _uChanges=[];
+  if(_editUpcomingId){ const _o=upcoming.find(u=>String(u.id)===String(_editUpcomingId)); if(_o&&_o.priority) item.priority=true; }
+  if(_ust!==null){
+    if(_uw){ if(!_ust) item.priority=false; _uChanges=setOngoingStar(_uw,_ust).filter(([sh])=>sh==='ONGOING'); }
+    else item.priority=_ust;
+  }
+  if(_editUpcomingId){ upcoming=upcoming.map(u=>String(u.id)===String(_editUpcomingId)?item:u); }
   else{ upcoming.push(item); }
-  saveCache(); pushUpsert('UPCOMING',item);
+  saveCache(); pushUpsert('UPCOMING',item); _uChanges.forEach(([sh,r])=>pushUpsert(sh,r));
   // Mirror to Wishlist so it's findable later even if missed at release
   if(!_editUpcomingId){
     const key=item.title.trim().toLowerCase();

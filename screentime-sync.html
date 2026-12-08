@@ -203,9 +203,15 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
 
 
 /* Up Next */
-.star-btn{width:30px;height:30px;flex-shrink:0;border:1px solid var(--borderFaint);border-radius:999px;background:var(--bgCard);color:var(--textDim);font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
-.star-btn:hover{border-color:var(--airing,#b8862f);color:var(--airing,#b8862f);}
-.star-btn.on{color:var(--airing,#b8862f);border-color:var(--airingTint,#f4ead3);background:var(--airingTint,#f4ead3);}
+.star-field{display:flex;align-items:center;gap:12px;padding:9px 12px;margin:2px 0 10px;border:1px solid var(--borderFaint);border-radius:10px;background:var(--bgCard);cursor:pointer;font-family:var(--fontBody);font-size:13px;line-height:1.3;color:var(--text);}
+.star-field small{font-size:11px;color:var(--textMid);}
+.star-field input{position:absolute;opacity:0;width:1px;height:1px;}
+.star-field-box{width:30px;height:30px;flex-shrink:0;border-radius:999px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--textDim);background:var(--bgCard);}
+.star-field input:checked + .star-field-box{background:var(--accentTint);border-color:var(--accentTint);color:var(--accent);}
+.star-field input:focus-visible + .star-field-box{outline:2px solid var(--accent);outline-offset:2px;}
+.pri-btn{width:30px;height:30px;flex-shrink:0;border:1px solid var(--borderFaint);border-radius:999px;background:var(--bgCard);color:var(--textDim);font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
+.pri-btn:hover{border-color:var(--accent);color:var(--accent);}
+.pri-btn.on{color:var(--accent);border-color:var(--accentTint);background:var(--accentTint);}
 .upnext-card{background:var(--bgCard);border:1px solid var(--accentTintBorder,var(--border));border-radius:12px;padding:14px 14px 14px 16px;}
 .upnext-title{font-family:var(--fontHead);font-weight:700;font-size:15px;line-height:1.25;color:var(--text);}
 .upnext-sub{font-family:var(--fontBody);font-size:12px;color:var(--textMid);margin-top:4px;}
@@ -222,7 +228,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <div style="display:flex;align-items:baseline;gap:12px;">
       <h1 style="font-family:var(--fontHead);font-size:32px;font-weight:700;color:var(--accent);">Screentime</h1>
       <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);letter-spacing:.2em;text-transform:uppercase;">· your watch journal</span>
-      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v7.8 · Dec 2026 ☁️</span>
+      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v8.0 · Dec 2026 ☁️</span>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span id="load-msg" style="font-family:var(--fontBody);font-size:11px;color:var(--matcha);font-weight:600;"></span>
@@ -270,7 +276,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
   <div style="display:flex;border-bottom:1px solid var(--border);gap:2px;">
     <button class="tab-btn active" onclick="switchTab(0,this)">📅 Watch Log</button>
     <button class="tab-btn" onclick="switchTab(1,this)">📺 Watching</button>
-    <button class="tab-btn" onclick="switchTab(7,this)">🌟 Starred</button>
+    <button class="tab-btn" onclick="switchTab(7,this)">💗 Loved</button>
     <button class="tab-btn" onclick="switchTab(2,this)">✅ Completed</button>
     <button class="tab-btn" onclick="switchTab(3,this)">💔 Given Up</button>
     <button class="tab-btn" onclick="switchTab(4,this)">⭐ Wishlist</button>
@@ -360,6 +366,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <input type="hidden" id="edit-ongoing-id"/>
     <div style="display:grid;gap:12px;">
       <div><label class="label">Show Title</label><input class="input-field" id="of-title" placeholder="e.g. Severance"/></div>
+      <label class="star-field"><input type="checkbox" id="f-star"/><span class="star-field-box">♥</span><span><b>Loved</b><br><small>A show you're excited about — it goes to Loved and Up Next</small></span></label>
       <div class="grid-2">
         <div><label class="label">Platform</label><select class="input-field" id="of-platform"></select></div>
         <div><label class="label">Type</label>
@@ -454,6 +461,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <input type="hidden" id="edit-wish-id"/>
     <div style="display:grid;gap:12px;">
       <div><label class="label">Title</label><input class="input-field" id="wf-title" placeholder="e.g. Slow Horses"/></div>
+      <label class="star-field"><input type="checkbox" id="f-star-wish"/><span class="star-field-box">♥</span><span><b>Loved</b><br><small>A show you're excited about — it goes to Loved and Up Next</small></span></label>
       <div class="grid-2">
         <div><label class="label">Type</label><select class="input-field" id="wf-type"><option>TV Show</option><option>Movie</option></select></div>
         <div><label class="label">Platform (optional)</label><select class="input-field" id="wf-platform"></select></div>
@@ -1375,7 +1383,17 @@ function upNextItems() {
   return items;
 }
 function starBtn(kind, item, on) {
-  return `<button class="star-btn${on?' on':''}" title="${on?'Remove from Up Next':'Add to Up Next'}" aria-pressed="${on}" onclick="event.stopPropagation();togglePriority('${kind}','${item.id}')">${on?'★':'☆'}</button>`;
+  return `<button class="pri-btn${on?' on':''}" title="${on?'Remove from Loved':'Add to Loved'}" aria-pressed="${on}" onclick="event.stopPropagation();togglePriority('${kind}','${item.id}')">${on?'♥':'♡'}</button>`;
+}
+// Set or clear a Watching row's star; clearing also clears a starred Upcoming twin
+function setOngoingStar(o, on) {
+  const changed = [];
+  if (!on) {
+    const k = t => String(t||'').trim().toLowerCase();
+    upcoming.forEach(u => { if (u.priority && k(u.title)===k(o.title) && String(u.season||'')===String(o.season||'')) { u.priority = false; changed.push(['UPCOMING', u]); } });
+  }
+  if (!!o.priority !== on) { o.priority = on; changed.push(['ONGOING', o]); }
+  return changed;
 }
 function togglePriority(kind, id) {
   const list = kind==='ONGOING' ? ongoing : kind==='WISHLIST' ? wishlist : upcoming;
@@ -1393,7 +1411,7 @@ function togglePriority(kind, id) {
 }
 function upNextSection() {
   const items = upNextItems();
-  if (!items.length) return `<div class="upnext-empty">☆ Star the shows and films you're excited about — in Watching, Wishlist or Upcoming — and they'll wait for you here.</div>`;
+  if (!items.length) return `<div class="upnext-empty">♡ Tap the heart on the shows and films you're excited about — in Watching, Wishlist or Upcoming — and they'll wait for you here.</div>`;
   const today = todayYMD();
   const cards = items.map(({kind, x}) => {
     let sub = '', act = '';
@@ -1419,7 +1437,7 @@ function upNextSection() {
   }).join('');
   return `<div style="margin-bottom:28px;">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--border);">
-      <span style="font-family:var(--fontHead);font-size:17px;font-weight:700;color:var(--text);">★ Up Next</span>
+      <span style="font-family:var(--fontHead);font-size:17px;font-weight:700;color:var(--text);">♥ Up Next</span>
       <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);">${items.length}</span>
     </div>
     <div class="grid-auto">${cards}</div>
@@ -1438,16 +1456,16 @@ function renderStarred() {
   const hd = document.getElementById('tab-7-header');
   if (!hd.firstChild) {
     hd.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
-      <div><h2 style="font-family:var(--fontHead);font-size:22px;font-weight:700;color:var(--text);">Starred</h2>
+      <div><h2 style="font-family:var(--fontHead);font-size:22px;font-weight:700;color:var(--text);">Loved</h2>
       <p style="font-family:var(--fontBody);font-size:12px;color:var(--textDim);margin-top:2px;">The shows and films you're excited about</p></div>
-      <div style="position:relative;"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--textDim);font-size:13px;pointer-events:none;">🔍</span><input id="si-starred" type="text" placeholder="Search starred..." oninput="searchStarred=this.value;renderStarred();" style="padding:7px 10px 7px 30px;font-family:var(--fontBody);font-size:12px;border:1px solid var(--border);border-radius:20px;background:var(--bgCard);color:var(--text);outline:none;width:200px;"/></div>
+      <div style="position:relative;"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--textDim);font-size:13px;pointer-events:none;">🔍</span><input id="si-starred" type="text" placeholder="Search loved..." oninput="searchStarred=this.value;renderStarred();" style="padding:7px 10px 7px 30px;font-family:var(--fontBody);font-size:12px;border:1px solid var(--border);border-radius:20px;background:var(--bgCard);color:var(--text);outline:none;width:200px;"/></div>
     </div>`;
   }
   const q = searchStarred.trim().toLowerCase();
   const items = upNextItems().filter(i => !q || String(i.x.title||'').toLowerCase().includes(q));
   const out = document.getElementById('tab-7-results');
   if (!items.length) {
-    out.innerHTML = `<div style="text-align:center;padding:50px 0;color:var(--textDim);font-family:var(--fontBody);">${q ? 'No starred shows match.' : 'Nothing starred yet. Click ☆ on a show in Watching, Wishlist or Upcoming — the ones you\'re excited about — and they\'ll gather here.'}</div>`;
+    out.innerHTML = `<div style="text-align:center;padding:50px 0;color:var(--textDim);font-family:var(--fontBody);">${q ? 'No loved shows match.' : 'Nothing here yet. Click ♡ on a show in Watching, Wishlist or Upcoming — the ones you\'re excited about — and they\'ll gather here.'}</div>`;
     return;
   }
   const today = todayYMD();
@@ -2308,6 +2326,7 @@ function openOngoingModal(editId) {
     const o = ongoing.find(x=>String(x.id)===String(editId));
     if(!o) return;
     document.getElementById('of-title').value = o.title||'';
+    document.getElementById('f-star').checked = isStarredOngoing(o);
     document.getElementById('of-platform').value = o.platform||'Netflix';
     document.getElementById('of-season').value = o.season||'1';
     document.getElementById('of-totalep').value = o.totalEp||'';
@@ -2334,6 +2353,7 @@ function openOngoingModal(editId) {
     // Show existing poster immediately; fetch fresh one always to keep updated
   } else {
     document.getElementById('of-title').value='';
+    document.getElementById('f-star').checked = false;
     document.getElementById('of-platform').value='Netflix';
     document.getElementById('of-season').value='1';
     document.getElementById('of-totalep').value='';
@@ -2420,6 +2440,10 @@ function saveOngoing() {
   if(editId) {
     const old = ongoing.find(o=>String(o.id)===editId);
     ongoing = ongoing.map(o=>String(o.id)===editId?{...old,...item}:o);
+    const _row = ongoing.find(o=>String(o.id)===editId);
+    const _sc = setOngoingStar(_row, document.getElementById('f-star').checked).filter(([sh])=>sh!=='ONGOING');
+    localStorage.setItem(CACHE_UPCOMING, JSON.stringify(upcoming));
+    if(hasSheetsUrl()) _sc.forEach(([sh,r])=>pushUpsert(sh,r));
     // Cascade title and platform changes to log entries (use old title as lookup key)
     const oldKey = (old.title||'').trim().toLowerCase();
     const oldSeason = String(old.season||'');
@@ -2437,7 +2461,7 @@ function saveOngoing() {
     if(shouldAutoComplete) setTimeout(()=>openReviewModal({id:old.id,title,season:item.season}),200);
   } else {
     const newId = Date.now();
-    ongoing.push({id:newId,...item});
+    ongoing.push({id:newId,...item,priority:document.getElementById('f-star').checked});
     if(shouldAutoComplete) setTimeout(()=>openReviewModal({id:newId,title,season:item.season}),200);
   }
   save('ongoing', ongoing);
@@ -2593,6 +2617,7 @@ function openWishModal() {
   document.getElementById('wf-type').value='TV Show';
   document.getElementById('wf-platform').value='';
   document.getElementById('wf-notes').value='';
+  document.getElementById('f-star-wish').checked=false;
   document.getElementById('modal-wish').classList.remove('hidden');
 }
 
@@ -2604,6 +2629,7 @@ function saveWish() {
     type:document.getElementById('wf-type').value,
     platform:document.getElementById('wf-platform').value,
     notes:document.getElementById('wf-notes').value,
+    priority:document.getElementById('f-star-wish').checked,
     addedDate:new Date().toISOString()});
   const newW=wishlist[wishlist.length-1];
   save('wishlist', wishlist);
@@ -3602,8 +3628,16 @@ function saveUpcomingEntry() {
   } else {
     upcoming.push(entry);
   }
+  // The star lives on the Watching row once the show is being watched
+  const _starEl = document.getElementById('f-star-up'), _uw = upcomingActiveWatch(entry);
+  let _uc = [];
+  if (_starEl) {
+    if (_uw) { if (!_starEl.checked) entry.priority = false; _uc = setOngoingStar(_uw, _starEl.checked).filter(([sh])=>sh==='ONGOING'); save('ongoing', ongoing); }
+    else entry.priority = _starEl.checked;
+  }
   localStorage.setItem(CACHE_UPCOMING, JSON.stringify(upcoming));
   pushUpsert('UPCOMING', entry);
+  _uc.forEach(([sh,r]) => pushUpsert(sh, r));
 
   // Mirror to Wishlist so it's findable later even if missed at release
   if(!_upcomingEditId) {
@@ -3645,6 +3679,7 @@ function openUpcomingModal(id, prefillDate) {
     <h2 style="font-family:var(--fontHead);font-size:19px;color:var(--accent);margin:0 0 16px;">${id?'Edit':'Add'} Upcoming</h2>
     <label style="font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--textDim);text-transform:uppercase;">Title</label>
     <input id="up-title" class="modal-input" value="${esc(u?.title||'')}" placeholder="Show or movie title" style="margin-bottom:10px;"/>
+    <label class="star-field"><input type="checkbox" id="f-star-up"${(u ? (upcomingActiveWatch(u) ? isStarredOngoing(upcomingActiveWatch(u)) : !!u.priority) : false) ? ' checked' : ''}/><span class="star-field-box">♥</span><span><b>Loved</b><br><small>A show you're excited about — it goes to Loved and Up Next</small></span></label>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
       <div>
