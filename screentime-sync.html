@@ -222,7 +222,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <div style="display:flex;align-items:baseline;gap:12px;">
       <h1 style="font-family:var(--fontHead);font-size:32px;font-weight:700;color:var(--accent);">Screentime</h1>
       <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);letter-spacing:.2em;text-transform:uppercase;">· your watch journal</span>
-      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v7.6 · Dec 2026 ☁️</span>
+      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v7.8 · Dec 2026 ☁️</span>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span id="load-msg" style="font-family:var(--fontBody);font-size:11px;color:var(--matcha);font-weight:600;"></span>
@@ -270,6 +270,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
   <div style="display:flex;border-bottom:1px solid var(--border);gap:2px;">
     <button class="tab-btn active" onclick="switchTab(0,this)">📅 Watch Log</button>
     <button class="tab-btn" onclick="switchTab(1,this)">📺 Watching</button>
+    <button class="tab-btn" onclick="switchTab(7,this)">🌟 Starred</button>
     <button class="tab-btn" onclick="switchTab(2,this)">✅ Completed</button>
     <button class="tab-btn" onclick="switchTab(3,this)">💔 Given Up</button>
     <button class="tab-btn" onclick="switchTab(4,this)">⭐ Wishlist</button>
@@ -299,6 +300,10 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
   </div>
   <div id="tab-5" class="hidden"></div>
   <div id="tab-6" class="hidden"></div>
+  <div id="tab-7" class="hidden">
+    <div id="tab-7-header"></div>
+    <div id="tab-7-results"></div>
+  </div>
 </div>
 
 <!-- MODAL: Log Entry -->
@@ -1076,14 +1081,14 @@ function updateStats() {
 function switchTab(idx, btn) {
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  for(let i=0;i<7;i++) {
+  for(let i=0;i<8;i++) {
     const el = document.getElementById('tab-'+i);
     if(el) el.classList.toggle('hidden', i!==idx);
   }
   // Only clear headers and search when switching to a different tab
   if(idx !== currentTab) {
-    ['1','2','3','4'].forEach(n=>{const h=document.getElementById('tab-'+n+'-header');if(h)h.innerHTML='';});
-    searchWatching=''; searchCompleted=''; searchGivenUp=''; searchWishlist='';
+    ['1','2','3','4','7'].forEach(n=>{const h=document.getElementById('tab-'+n+'-header');if(h)h.innerHTML='';});
+    searchWatching=''; searchCompleted=''; searchGivenUp=''; searchWishlist=''; searchStarred='';
     statsFilterYear='all'; statsFilterMonth='all';
   }
   currentTab = idx;
@@ -1097,6 +1102,7 @@ function renderTab(idx) {
   else if(idx===4) renderWishlist();
   else if(idx===5) renderStats();
   else if(idx===6) renderUpcoming();
+  else if(idx===7) renderStarred();
 }
 // ── Colour theme ─────────────────────────────────────────────────────────────
 const THEME_KEY='sc:theme';
@@ -1145,6 +1151,7 @@ function dedupeOngoing() {
       if((keep[f]===''||keep[f]==null) && drop[f]!=='' && drop[f]!=null) keep[f] = drop[f];
     }
     if((Number(drop.currentEp)||0) > (Number(keep.currentEp)||0)) keep.currentEp = drop.currentEp;
+    if(drop.priority) keep.priority = true;
     if(drop.completed && !keep.completed) { keep.completed = true; keep.completedDate = keep.completedDate || drop.completedDate; }
     seen[k] = keep;
     dupes.push(drop);
@@ -1354,8 +1361,7 @@ let watchingView = 'card';
 let filterWatchingPlatform = 'all';
 let filterWatchingStatus = 'all';
 
-// ── Up Next: up to 5 starred shows/films across Watching, Wishlist, Upcoming ──
-const UPNEXT_MAX = 5;
+// ── Up Next: starred shows/films (the ones you're excited about) across Watching, Wishlist, Upcoming ──
 function isStarredOngoing(o) {
   if (o.priority) return true;
   const k = t => String(t||'').trim().toLowerCase();
@@ -1375,7 +1381,6 @@ function togglePriority(kind, id) {
   const list = kind==='ONGOING' ? ongoing : kind==='WISHLIST' ? wishlist : upcoming;
   const it = list.find(x => String(x.id)===String(id)); if (!it) return;
   const on = kind==='ONGOING' ? isStarredOngoing(it) : !!it.priority;
-  if (!on && upNextItems().length >= UPNEXT_MAX) { showMsg('Up Next holds ' + UPNEXT_MAX + ' — unstar one first'); return; }
   const changed = [];
   if (on && kind==='ONGOING') {
     const k = t => String(t||'').trim().toLowerCase();
@@ -1388,7 +1393,7 @@ function togglePriority(kind, id) {
 }
 function upNextSection() {
   const items = upNextItems();
-  if (!items.length) return `<div class="upnext-empty">☆ Star up to ${UPNEXT_MAX} shows or films in Watching, Wishlist or Upcoming to keep them here.</div>`;
+  if (!items.length) return `<div class="upnext-empty">☆ Star the shows and films you're excited about — in Watching, Wishlist or Upcoming — and they'll wait for you here.</div>`;
   const today = todayYMD();
   const cards = items.map(({kind, x}) => {
     let sub = '', act = '';
@@ -1415,10 +1420,77 @@ function upNextSection() {
   return `<div style="margin-bottom:28px;">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--border);">
       <span style="font-family:var(--fontHead);font-size:17px;font-weight:700;color:var(--text);">★ Up Next</span>
-      <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);">${items.length}/${UPNEXT_MAX}</span>
+      <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);">${items.length}</span>
     </div>
     <div class="grid-auto">${cards}</div>
   </div>`;
+}
+
+// ── Starred tab: everything starred, grouped by where it lives ──
+let searchStarred = '';
+function nextAirDate(x) {
+  if (x.airDay === '' || x.airDay == null || !x.firstAirDate) return null;
+  const tot = parseInt(x.totalEp)||0, cur = parseInt(x.currentEp)||0, base = Math.max(1, parseInt(x.startEp)||1), today = todayYMD();
+  for (let ep = Math.max(base, cur+1); ep <= (tot || cur+60); ep++) { const d = epDateFor(x, ep); if (d && d >= today) return {ep, d}; }
+  return null;
+}
+function renderStarred() {
+  const hd = document.getElementById('tab-7-header');
+  if (!hd.firstChild) {
+    hd.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+      <div><h2 style="font-family:var(--fontHead);font-size:22px;font-weight:700;color:var(--text);">Starred</h2>
+      <p style="font-family:var(--fontBody);font-size:12px;color:var(--textDim);margin-top:2px;">The shows and films you're excited about</p></div>
+      <div style="position:relative;"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--textDim);font-size:13px;pointer-events:none;">🔍</span><input id="si-starred" type="text" placeholder="Search starred..." oninput="searchStarred=this.value;renderStarred();" style="padding:7px 10px 7px 30px;font-family:var(--fontBody);font-size:12px;border:1px solid var(--border);border-radius:20px;background:var(--bgCard);color:var(--text);outline:none;width:200px;"/></div>
+    </div>`;
+  }
+  const q = searchStarred.trim().toLowerCase();
+  const items = upNextItems().filter(i => !q || String(i.x.title||'').toLowerCase().includes(q));
+  const out = document.getElementById('tab-7-results');
+  if (!items.length) {
+    out.innerHTML = `<div style="text-align:center;padding:50px 0;color:var(--textDim);font-family:var(--fontBody);">${q ? 'No starred shows match.' : 'Nothing starred yet. Click ☆ on a show in Watching, Wishlist or Upcoming — the ones you\'re excited about — and they\'ll gather here.'}</div>`;
+    return;
+  }
+  const today = todayYMD();
+  const when = d => { const n = daysUntil(d); return n===0 ? 'today' : n===1 ? 'tomorrow' : n>1 ? 'in '+n+' days' : fmtUpcomingDate(d); };
+  const watch = items.filter(i => i.kind==='ONGOING').map(i => i.x).sort((a,b) => a.title.localeCompare(b.title));
+  const wish  = items.filter(i => i.kind==='WISHLIST').map(i => i.x).sort((a,b) => a.title.localeCompare(b.title));
+  const upKey = u => { const n = nextAirDate(u); return u.releaseDate || (n && n.d) || '9999'+(u.releaseYear||''); };
+  const up    = items.filter(i => i.kind==='UPCOMING').map(i => i.x).sort((a,b) => upKey(a).localeCompare(upKey(b)) || a.title.localeCompare(b.title));
+  const card = (kind, x, meta, extra, actions) => `<div class="upnext-card">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+        <div style="min-width:0;"><div class="upnext-title">${esc(x.title)}</div><div class="upnext-sub">${esc(meta)}</div></div>
+        ${starBtn(kind, x, true)}
+      </div>
+      ${extra}
+      ${actions ? `<div style="display:flex;gap:6px;margin-top:12px;">${actions}</div>` : ''}
+    </div>`;
+  const watchCard = o => {
+    const cur = parseInt(o.currentEp)||0, tot = parseInt(o.totalEp)||0, pct = tot ? Math.min(100, Math.round(cur/tot*100)) : 0;
+    const nx = nextAirDate(o);
+    return card('ONGOING', o, [o.platform, o.season ? 'Season '+o.season : '', tot ? `Ep ${cur} of ${tot}` : cur ? `Ep ${cur}` : ''].filter(Boolean).join(' · '),
+      (tot ? `<div class="progress-bar-bg" style="margin-top:8px;"><div class="progress-bar-fill" style="width:${pct}%;"></div></div>` : '')
+      + (nx ? `<div class="upnext-sub" style="margin-top:6px;">📡 Ep ${nx.ep} ${nx.d===today ? 'out today' : 'airs '+when(nx.d)}</div>` : ''),
+      (o.completedType!=='Movie' && (!tot || cur<tot) ? `<button class="btn-complete" onclick="logNextEpisode('${o.id}')">▶ +1 Ep</button>` : '')
+      + `<button class="btn-edit" onclick="openOngoingModal('${o.id}')">Edit</button>`);
+  };
+  const upCard = u => {
+    const nx = nextAirDate(u);
+    const status = u.releaseDate ? (u.releaseDate <= today ? 'Out now' : 'Out '+when(u.releaseDate)+' · '+fmtUpcomingDate(u.releaseDate))
+      : nx ? `Ep ${nx.ep} ${when(nx.d)} · ${fmtUpcomingDate(nx.d)}` : 'TBA '+(u.releaseYear||'');
+    return card('UPCOMING', u, [u.platform, u.type==='Movie' ? 'Movie' : (u.season ? 'Season '+u.season : '')].filter(Boolean).join(' · '),
+      `<div class="upnext-sub" style="margin-top:8px;color:var(--accent);font-weight:700;">${esc(status)}</div>`,
+      `<button class="btn-edit" onclick="openUpcomingModal('${u.id}')">Edit</button>`);
+  };
+  const wishCard = w => card('WISHLIST', w, [w.platform, w.type].filter(Boolean).join(' · '),
+      w.notes ? `<div class="upnext-sub" style="margin-top:6px;">${esc(w.notes)}</div>` : '', '');
+  const sec = (label, list, fn) => list.length ? `<div style="margin-bottom:28px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--border);">
+        <span style="font-family:var(--fontHead);font-size:17px;font-weight:700;color:var(--text);">${label}</span>
+        <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);">${list.length}</span>
+      </div>
+      <div class="grid-auto">${list.map(fn).join('')}</div>
+    </div>` : '';
+  out.innerHTML = sec('📺 Watching', watch, watchCard) + sec('🔮 Coming up', up, upCard) + sec('⭐ Wishlist', wish, wishCard);
 }
 
 function renderWatching() {

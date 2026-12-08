@@ -249,6 +249,11 @@ input,select,textarea{font-size:16px!important;}
 .cal-day.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;}
 
 /* Up Next */
+.star-sec{display:flex;align-items:center;gap:10px;font-family:var(--fontHead);font-weight:700;font-size:16px;margin:18px 2px 10px;}
+.star-sec:first-child{margin-top:4px;}
+.star-sec::after{content:'';flex:1;height:1px;background:var(--border);order:3;}
+.star-count{font-family:var(--fontBody);font-size:11px;font-weight:700;color:var(--textMid);order:2;}
+.star-note{font-size:12px;color:var(--textMid);margin-top:6px;}
 .star-btn{width:32px;height:32px;flex-shrink:0;border:1px solid var(--borderFaint);border-radius:999px;background:var(--bgCard);color:var(--textDim);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
 .star-btn.on{color:var(--airing,#b8862f);border-color:var(--airingTint,#f4ead3);background:var(--airingTint,#f4ead3);}
 .upnext{margin:0 0 16px;}
@@ -357,7 +362,7 @@ input,select,textarea{font-size:16px!important;}
     <button class="icon-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
     <div style="flex:1;">
       <div id="header-title">Screen<em>time</em></div>
-      <div id="header-sub">your watch journal · v6.2</div>
+      <div id="header-sub">your watch journal · v6.4</div>
     </div>
     <div id="sync-dot" title="Sync status"></div>
     <button class="icon-btn" onclick="doSync()" aria-label="Sync">↻</button>
@@ -371,7 +376,7 @@ input,select,textarea{font-size:16px!important;}
   <div id="drawer">
     <div id="drawer-header">
       <div id="drawer-title">Screen<em>time</em></div>
-      <div id="drawer-version">v6.2 · mobile · Dec 2026</div>
+      <div id="drawer-version">v6.4 · mobile · Dec 2026</div>
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button class="sw" id="sw-rose" onclick="setTheme('rose')" style="background:#ac6058;" aria-label="Clay rose"></button>
         <button class="sw" id="sw-terracotta" onclick="setTheme('terracotta')" style="background:#c2542f;" aria-label="Terracotta"></button>
@@ -386,6 +391,7 @@ input,select,textarea{font-size:16px!important;}
     <div class="drawer-nav">
       <button class="drawer-item active" onclick="switchTab('watchlog')" data-tab="watchlog"><span class="di-icon">📅</span>Watch Log</button>
       <button class="drawer-item" onclick="switchTab('watching')" data-tab="watching"><span class="di-icon">📺</span>Watching</button>
+      <button class="drawer-item" onclick="switchTab('starred')" data-tab="starred"><span class="di-icon">🌟</span>Starred</button>
       <button class="drawer-item" onclick="switchTab('completed')" data-tab="completed"><span class="di-icon">✅</span>Completed</button>
       <button class="drawer-item" onclick="switchTab('givenup')" data-tab="givenup"><span class="di-icon">💔</span>Given Up</button>
       <button class="drawer-item" onclick="switchTab('wishlist')" data-tab="wishlist"><span class="di-icon">⭐</span>Wishlist</button>
@@ -418,6 +424,12 @@ input,select,textarea{font-size:16px!important;}
     <div id="tab-watching" class="tab-view">
       <div class="search-wrap"><input id="search-watching" placeholder="Search watching..." oninput="renderWatching()"/></div>
       <div id="watching-list"></div>
+    </div>
+
+    <!-- Starred -->
+    <div id="tab-starred" class="tab-view">
+      <div class="search-wrap"><input id="search-starred" placeholder="Search starred..." oninput="renderStarred()"/></div>
+      <div id="starred-list"></div>
     </div>
 
     <!-- Completed -->
@@ -825,6 +837,7 @@ function switchTab(tab){
   document.querySelectorAll('.drawer-item[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   if(tab==='watchlog')   renderWatchLog();
   if(tab==='watching')   renderWatching();
+  if(tab==='starred')    renderStarred();
   if(tab==='completed')  renderCompleted();
   if(tab==='givenup')    renderGivenUp();
   if(tab==='wishlist')   renderWishlist();
@@ -886,6 +899,7 @@ function dedupeOngoing(){
       if((keep[f]===''||keep[f]==null)&&drop[f]!==''&&drop[f]!=null) keep[f]=drop[f];
     }
     if((Number(drop.currentEp)||0)>(Number(keep.currentEp)||0)) keep.currentEp=drop.currentEp;
+    if(drop.priority) keep.priority=true;
     if(drop.completed&&!keep.completed){ keep.completed=true; keep.completedDate=keep.completedDate||drop.completedDate; }
     seen[k]=keep; dupes.push(drop);
   }
@@ -899,6 +913,7 @@ function rerender(){
   autoMergeUpcoming();
   if(_currentTab==='watchlog')  renderWatchLog();
   if(_currentTab==='watching')  renderWatching();
+  if(_currentTab==='starred')   renderStarred();
   if(_currentTab==='completed') renderCompleted();
   if(_currentTab==='givenup')   renderGivenUp();
   if(_currentTab==='wishlist')  renderWishlist();
@@ -999,9 +1014,8 @@ function lastLoggedDate(title,season){
   return last;
 }
 // ═══════════════════════════════════════════════════════════════
-// UP NEXT — up to 5 starred shows/films across Watching, Wishlist, Upcoming
+// UP NEXT — starred shows/films (the ones you're excited about) across Watching, Wishlist, Upcoming
 // ═══════════════════════════════════════════════════════════════
-const UPNEXT_MAX=5;
 // A starred Upcoming row whose show is now being watched stars that Watching row
 function isStarredOngoing(o){
   if(o.priority) return true;
@@ -1022,7 +1036,6 @@ function togglePriority(kind,id){
   const list=kind==='ONGOING'?ongoing:kind==='WISHLIST'?wishlist:upcoming;
   const it=list.find(x=>String(x.id)===String(id)); if(!it) return;
   const on=kind==='ONGOING'?isStarredOngoing(it):!!it.priority;
-  if(!on&&upNextItems().length>=UPNEXT_MAX){ showToast('Up Next holds '+UPNEXT_MAX+' — unstar one first',true); return; }
   const changed=[];
   if(on&&kind==='ONGOING'){
     // Clear the star wherever it came from (the row itself or its Upcoming twin)
@@ -1035,7 +1048,7 @@ function togglePriority(kind,id){
 }
 function upNextStrip(){
   const items=upNextItems();
-  if(!items.length) return `<div class="upnext-empty">☆ Star up to ${UPNEXT_MAX} shows or films in Watching, Wishlist or Upcoming to keep them here.</div>`;
+  if(!items.length) return `<div class="upnext-empty">☆ Star the shows and films you're excited about — in Watching, Wishlist or Upcoming — and they'll wait for you here.</div>`;
   const today=todayYMD();
   const cards=items.map(({kind,x})=>{
     let sub='', act='';
@@ -1060,7 +1073,86 @@ function upNextStrip(){
       ${act?`<div style="margin-top:8px;">${act}</div>`:''}
     </div>`;
   }).join('');
-  return `<div class="upnext"><div class="upnext-hd">★ Up Next <span>${items.length}/${UPNEXT_MAX}</span></div><div class="upnext-row">${cards}</div></div>`;
+  return `<div class="upnext"><div class="upnext-hd">★ Up Next <span>${items.length}</span></div><div class="upnext-row">${cards}</div></div>`;
+}
+
+// ── Starred tab: everything starred, grouped by where it lives ──
+function nextAirDate(x){
+  if(x.airDay===''||x.airDay==null||!x.firstAirDate) return null;
+  const tot=parseInt(x.totalEp)||0, cur=parseInt(x.currentEp)||0, base=Math.max(1,parseInt(x.startEp)||1), today=todayYMD();
+  for(let ep=Math.max(base,cur+1); ep<=(tot||cur+60); ep++){ const d=epDateFor(x,ep); if(d&&d>=today) return {ep,d}; }
+  return null;
+}
+function renderStarred(){
+  const q=(document.getElementById('search-starred')?.value||'').trim().toLowerCase();
+  const hit=x=>!q||String(x.title||'').toLowerCase().includes(q);
+  const items=upNextItems().filter(i=>hit(i.x));
+  const el=document.getElementById('starred-list');
+  if(!items.length){
+    el.innerHTML=`<div class="empty"><div class="empty-icon">🌟</div><div class="empty-text">${q?'No starred shows match.':'Nothing starred yet. Tap ☆ on a show in Watching, Wishlist or Upcoming — the ones you\'re excited about — and they\'ll gather here.'}</div></div>`;
+    return;
+  }
+  const today=todayYMD();
+  const watch=items.filter(i=>i.kind==='ONGOING').map(i=>i.x)
+    .map(o=>({o,last:lastLoggedDate(o.title,o.season)})).sort((a,b)=>String(b.last).localeCompare(String(a.last))).map(r=>r.o);
+  const wish=items.filter(i=>i.kind==='WISHLIST').map(i=>i.x).sort((a,b)=>a.title.localeCompare(b.title));
+  const upKey=u=>{ const n=nextAirDate(u); return u.releaseDate||(n&&n.d)||'9999'+(u.releaseYear||''); };
+  const up=items.filter(i=>i.kind==='UPCOMING').map(i=>i.x).sort((a,b)=>upKey(a).localeCompare(upKey(b))||a.title.localeCompare(b.title));
+  const when=d=>{ const n=daysUntil(d); return n===0?'Today':n===1?'Tomorrow':n>1?'In '+n+' days':fmtDate(d); };
+  const watchCard=o=>{
+    const cur=parseInt(o.currentEp)||0, tot=parseInt(o.totalEp)||0, pct=tot?Math.min(100,Math.round(cur/tot*100)):0;
+    const nx=nextAirDate(o);
+    const air=nx?`<div class="star-note">📡 Ep ${nx.ep} ${nx.d===today?'out today':'airs '+when(nx.d).toLowerCase()}</div>`:'';
+    return `<div class="show-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="flex:1;min-width:0;">
+          <div class="show-card-title">${esc(o.title)}</div>
+          <div class="show-card-meta">${esc([o.platform,o.season?'S'+o.season:''].filter(Boolean).join(' · '))}${tot?` · Ep ${cur}/${tot}`:cur?` · Ep ${cur}`:''}</div>
+          ${tot?`<div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>`:''}
+          ${air}
+        </div>
+        ${starBtn('ONGOING',o,true)}
+      </div>
+      <div class="show-card-actions">
+        ${o.completedType!=='Movie'&&(!tot||cur<tot)?`<button class="btn btn-sm btn-primary" onclick="logNextEp('${o.id}')">+1 Ep</button>`:''}
+        <button class="btn btn-sm btn-secondary" onclick="openOngoingModal('${o.id}')">Edit</button>
+      </div>
+    </div>`;
+  };
+  const wishCard=w=>`<div class="show-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="flex:1;min-width:0;">
+          <div class="show-card-title">${esc(w.title)}</div>
+          <div class="show-card-meta">${esc([w.platform,w.type].filter(Boolean).join(' · '))}</div>
+          ${w.notes?`<div class="star-note">${esc(w.notes)}</div>`:''}
+        </div>
+        ${starBtn('WISHLIST',w,true)}
+      </div>
+      <div class="show-card-actions">
+        <button class="btn btn-sm btn-primary" onclick="moveWishToWatching('${w.id}')">+ Watch</button>
+        <button class="btn btn-sm btn-secondary" onclick="openWishModal('${w.id}')">Edit</button>
+      </div>
+    </div>`;
+  const upCard=u=>{
+    const nx=nextAirDate(u);
+    const status=u.releaseDate?(u.releaseDate<=today?'Out now':when(u.releaseDate)+' · '+fmtDate(u.releaseDate))
+      :nx?`Ep ${nx.ep} ${when(nx.d).toLowerCase()} · ${fmtDate(nx.d)}`:'TBA '+(u.releaseYear||'');
+    return `<div class="show-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="flex:1;min-width:0;">
+          <div class="show-card-title">${esc(u.title)}</div>
+          <div class="show-card-meta">${esc([u.platform,u.type==='Movie'?'Movie':(u.season?'S'+u.season:'')].filter(Boolean).join(' · '))}</div>
+          <div class="star-note" style="color:var(--accentHover);font-weight:700;">${esc(status)}</div>
+        </div>
+        ${starBtn('UPCOMING',u,true)}
+      </div>
+      <div class="show-card-actions">
+        <button class="btn btn-sm btn-secondary" onclick="openUpcomingModal('${u.id}')">Edit</button>
+      </div>
+    </div>`;
+  };
+  const sec=(label,list,card)=>list.length?`<div class="star-sec"><span>${label}</span><span class="star-count">${list.length}</span></div>${list.map(card).join('')}`:'';
+  el.innerHTML=sec('📺 Watching',watch,watchCard)+sec('🔮 Coming up',up,upCard)+sec('⭐ Wishlist',wish,wishCard);
 }
 
 function renderWatching(){
