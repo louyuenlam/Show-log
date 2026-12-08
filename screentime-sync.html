@@ -203,12 +203,16 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
 
 
 /* Up Next */
-.star-field{display:flex;align-items:center;gap:12px;padding:9px 12px;margin:2px 0 10px;border:1px solid var(--borderFaint);border-radius:10px;background:var(--bgCard);cursor:pointer;font-family:var(--fontBody);font-size:13px;line-height:1.3;color:var(--text);}
-.star-field small{font-size:11px;color:var(--textMid);}
-.star-field input{position:absolute;opacity:0;width:1px;height:1px;}
-.star-field-box{width:30px;height:30px;flex-shrink:0;border-radius:999px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--textDim);background:var(--bgCard);}
-.star-field input:checked + .star-field-box{background:var(--accentTint);border-color:var(--accentTint);color:var(--accent);}
-.star-field input:focus-visible + .star-field-box{outline:2px solid var(--accent);outline-offset:2px;}
+.title-row{display:flex;gap:8px;align-items:center;}
+.title-row input{flex:1;min-width:0;margin-bottom:0!important;}
+.heart-tog{position:relative;flex-shrink:0;cursor:pointer;}
+.heart-tog input{position:absolute;opacity:0;width:1px;height:1px;}
+.heart-tog span{width:38px;height:38px;border-radius:999px;border:1px solid var(--border);background:var(--bgCard);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--textDim);}
+.heart-tog:hover span{border-color:var(--accent);color:var(--accent);}
+.heart-tog span::before{content:'♡';}
+.heart-tog input:checked + span{background:var(--accentTint);border-color:var(--accentTint);color:var(--accent);}
+.heart-tog input:checked + span::before{content:'♥';}
+.heart-tog input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px;}
 .pri-btn{width:30px;height:30px;flex-shrink:0;border:1px solid var(--borderFaint);border-radius:999px;background:var(--bgCard);color:var(--textDim);font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
 .pri-btn:hover{border-color:var(--accent);color:var(--accent);}
 .pri-btn.on{color:var(--accent);border-color:var(--accentTint);background:var(--accentTint);}
@@ -228,7 +232,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <div style="display:flex;align-items:baseline;gap:12px;">
       <h1 style="font-family:var(--fontHead);font-size:32px;font-weight:700;color:var(--accent);">Screentime</h1>
       <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);letter-spacing:.2em;text-transform:uppercase;">· your watch journal</span>
-      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v8.0 · Dec 2026 ☁️</span>
+      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v8.1 · Dec 2026 ☁️</span>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span id="load-msg" style="font-family:var(--fontBody);font-size:11px;color:var(--matcha);font-weight:600;"></span>
@@ -365,8 +369,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <h2 style="font-family:var(--fontHead);font-size:19px;color:var(--accent);margin-bottom:18px;" id="ongoing-modal-title">Track a Show</h2>
     <input type="hidden" id="edit-ongoing-id"/>
     <div style="display:grid;gap:12px;">
-      <div><label class="label">Show Title</label><input class="input-field" id="of-title" placeholder="e.g. Severance"/></div>
-      <label class="star-field"><input type="checkbox" id="f-star"/><span class="star-field-box">♥</span><span><b>Loved</b><br><small>A show you're excited about — it goes to Loved and Up Next</small></span></label>
+      <div><label class="label">Show Title</label><div class="title-row"><input class="input-field" id="of-title" placeholder="e.g. Severance"/><label class="heart-tog" title="Loved — a show you're excited about"><input type="checkbox" id="f-star" aria-label="Loved"/><span aria-hidden="true"></span></label></div></div>
       <div class="grid-2">
         <div><label class="label">Platform</label><select class="input-field" id="of-platform"></select></div>
         <div><label class="label">Type</label>
@@ -460,8 +463,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <h2 style="font-family:var(--fontHead);font-size:19px;color:var(--accent);margin-bottom:18px;">Add to Wishlist</h2>
     <input type="hidden" id="edit-wish-id"/>
     <div style="display:grid;gap:12px;">
-      <div><label class="label">Title</label><input class="input-field" id="wf-title" placeholder="e.g. Slow Horses"/></div>
-      <label class="star-field"><input type="checkbox" id="f-star-wish"/><span class="star-field-box">♥</span><span><b>Loved</b><br><small>A show you're excited about — it goes to Loved and Up Next</small></span></label>
+      <div><label class="label">Title</label><div class="title-row"><input class="input-field" id="wf-title" placeholder="e.g. Slow Horses"/><label class="heart-tog" title="Loved — a show you're excited about"><input type="checkbox" id="f-star-wish" aria-label="Loved"/><span aria-hidden="true"></span></label></div></div>
       <div class="grid-2">
         <div><label class="label">Type</label><select class="input-field" id="wf-type"><option>TV Show</option><option>Movie</option></select></div>
         <div><label class="label">Platform (optional)</label><select class="input-field" id="wf-platform"></select></div>
@@ -1409,41 +1411,6 @@ function togglePriority(kind, id) {
   changed.forEach(([sh, row]) => pushUpsert(sh, row));
   rerender();
 }
-function upNextSection() {
-  const items = upNextItems();
-  if (!items.length) return `<div class="upnext-empty">♡ Tap the heart on the shows and films you're excited about — in Watching, Wishlist or Upcoming — and they'll wait for you here.</div>`;
-  const today = todayYMD();
-  const cards = items.map(({kind, x}) => {
-    let sub = '', act = '';
-    if (kind==='ONGOING') {
-      const cur = parseInt(x.currentEp)||0, tot = parseInt(x.totalEp)||0;
-      sub = x.completedType==='Movie' ? 'Film' : `Next: Ep ${cur+1}${tot?' of '+tot:''}`;
-      act = x.completedType!=='Movie' && (!tot || cur<tot) ? `<button class="btn-complete" onclick="event.stopPropagation();logNextEpisode('${x.id}')">▶ +1 Ep</button>` : '';
-    } else if (kind==='WISHLIST') {
-      sub = 'Wishlist · ' + (x.type || 'TV Show');
-    } else {
-      const d = x.releaseDate, n = d ? daysUntil(d) : null;
-      sub = d ? (d <= today ? 'Out now' : (n===1 ? 'Tomorrow' : 'In ' + n + ' days')) : ('TBA ' + (x.releaseYear||''));
-    }
-    const open = kind==='ONGOING' ? `openOngoingModal('${x.id}')` : kind==='UPCOMING' ? `openUpcomingModal('${x.id}')` : '';
-    const season = x.season && x.completedType!=='Movie' && x.type!=='Movie' ? ` <span style="font-family:var(--fontBody);font-size:11px;color:var(--textMid);">S${esc(x.season)}</span>` : '';
-    return `<div class="upnext-card"${open?` onclick="${open}" style="cursor:pointer;"`:''}>
-      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
-        <div class="upnext-title">${esc(x.title)}${season}</div>${starBtn(kind, x, true)}
-      </div>
-      <div class="upnext-sub">${esc(sub)}</div>
-      ${act ? `<div style="margin-top:10px;">${act}</div>` : ''}
-    </div>`;
-  }).join('');
-  return `<div style="margin-bottom:28px;">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--border);">
-      <span style="font-family:var(--fontHead);font-size:17px;font-weight:700;color:var(--text);">♥ Up Next</span>
-      <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);">${items.length}</span>
-    </div>
-    <div class="grid-auto">${cards}</div>
-  </div>`;
-}
-
 // ── Starred tab: everything starred, grouped by where it lives ──
 let searchStarred = '';
 function nextAirDate(x) {
@@ -1471,9 +1438,13 @@ function renderStarred() {
   const today = todayYMD();
   const when = d => { const n = daysUntil(d); return n===0 ? 'today' : n===1 ? 'tomorrow' : n>1 ? 'in '+n+' days' : fmtUpcomingDate(d); };
   const watch = items.filter(i => i.kind==='ONGOING').map(i => i.x).sort((a,b) => a.title.localeCompare(b.title));
-  const wish  = items.filter(i => i.kind==='WISHLIST').map(i => i.x).sort((a,b) => a.title.localeCompare(b.title));
-  const upKey = u => { const n = nextAirDate(u); return u.releaseDate || (n && n.d) || '9999'+(u.releaseYear||''); };
-  const up    = items.filter(i => i.kind==='UPCOMING').map(i => i.x).sort((a,b) => upKey(a).localeCompare(upKey(b)) || a.title.localeCompare(b.title));
+  // To Watch: wishlist + upcoming together, what you can watch right now first
+  const firstOut = u => u.releaseDate || ((u.airDay!=='' && u.airDay!=null && u.firstAirDate) ? epDateFor(u, Math.max(1, parseInt(u.startEp)||1)) : '') || '';
+  const toWatch = items.filter(i => i.kind!=='ONGOING').map(i => {
+    const fo = i.kind==='UPCOMING' ? firstOut(i.x) : '';
+    const now = i.kind==='WISHLIST' || (fo && fo <= today);
+    return {kind: i.kind, x: i.x, key: now ? '0000' : (fo || '9999'+(i.x.releaseYear||''))};
+  }).sort((a,b) => a.key.localeCompare(b.key) || a.x.title.localeCompare(b.x.title));
   const card = (kind, x, meta, extra, actions) => `<div class="upnext-card">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
         <div style="min-width:0;"><div class="upnext-title">${esc(x.title)}</div><div class="upnext-sub">${esc(meta)}</div></div>
@@ -1493,14 +1464,17 @@ function renderStarred() {
   };
   const upCard = u => {
     const nx = nextAirDate(u);
+    const fo = firstOut(u);
     const status = u.releaseDate ? (u.releaseDate <= today ? 'Out now' : 'Out '+when(u.releaseDate)+' · '+fmtUpcomingDate(u.releaseDate))
-      : nx ? `Ep ${nx.ep} ${when(nx.d)} · ${fmtUpcomingDate(nx.d)}` : 'TBA '+(u.releaseYear||'');
+      : nx ? (fo && fo <= today ? `Out now · Ep ${nx.ep} ${when(nx.d)}` : `Ep ${nx.ep} ${when(nx.d)} · ${fmtUpcomingDate(nx.d)}`)
+      : fo && fo <= today ? 'Out now' : 'TBA '+(u.releaseYear||'');
     return card('UPCOMING', u, [u.platform, u.type==='Movie' ? 'Movie' : (u.season ? 'Season '+u.season : '')].filter(Boolean).join(' · '),
       `<div class="upnext-sub" style="margin-top:8px;color:var(--accent);font-weight:700;">${esc(status)}</div>`,
       `<button class="btn-edit" onclick="openUpcomingModal('${u.id}')">Edit</button>`);
   };
   const wishCard = w => card('WISHLIST', w, [w.platform, w.type].filter(Boolean).join(' · '),
-      w.notes ? `<div class="upnext-sub" style="margin-top:6px;">${esc(w.notes)}</div>` : '', '');
+      `<div class="upnext-sub" style="margin-top:8px;color:var(--accent);font-weight:700;">Wishlist · ready to watch</div>`
+      + (w.notes ? `<div class="upnext-sub" style="margin-top:4px;">${esc(w.notes)}</div>` : ''), '');
   const sec = (label, list, fn) => list.length ? `<div style="margin-bottom:28px;">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--border);">
         <span style="font-family:var(--fontHead);font-size:17px;font-weight:700;color:var(--text);">${label}</span>
@@ -1508,7 +1482,7 @@ function renderStarred() {
       </div>
       <div class="grid-auto">${list.map(fn).join('')}</div>
     </div>` : '';
-  out.innerHTML = sec('📺 Watching', watch, watchCard) + sec('🔮 Coming up', up, upCard) + sec('⭐ Wishlist', wish, wishCard);
+  out.innerHTML = sec('📺 Watching', watch, watchCard) + sec('🍿 To Watch', toWatch, t => t.kind==='WISHLIST' ? wishCard(t.x) : upCard(t.x));
 }
 
 function renderWatching() {
@@ -1523,8 +1497,8 @@ function renderWatching() {
   else if(filterWatchingStatus === 'ended') active = active.filter(o=>o.airingStatus==='ended');
   if(searchWatching) active = active.filter(o=>o.title.toLowerCase().includes(searchWatching.toLowerCase()));
 
-  // Starred first, then by title
-  active.sort((a,b)=>(isStarredOngoing(b)-isStarredOngoing(a))||a.title.localeCompare(b.title));
+  // Sort by title
+  active.sort((a,b)=>a.title.localeCompare(b.title));
 
   // Split into airing vs ended
   const makeShowCard = (o) => {
@@ -1612,7 +1586,6 @@ function renderWatching() {
   const sectionsHtml = active.length===0
     ? '<div style="text-align:center;padding:50px 0;color:var(--textDim);font-family:var(--fontBody);">No shows match this filter.</div>'
     : makeSection(airing,'Ongoing','') + makeSection(ended,'Released','');
-  const upNextHtml = searchWatching ? '' : upNextSection();
 
   const iconBtn = (isActive, icon, onclick) =>
     `<button onclick="${onclick}" style="background:${isActive?'var(--accent)':'var(--bgCard)'};color:${isActive?'#fff':'var(--textMid)'};border:1px solid ${isActive?'var(--accent)':'var(--border)'};border-radius:6px;padding:5px 9px;cursor:pointer;font-size:14px;line-height:1;">${icon}</button>`;
@@ -1645,7 +1618,6 @@ function renderWatching() {
       <div style="font-family:var(--fontBody);font-size:10px;color:var(--textDim);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;">Status</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">${statusPills}</div>
     </div>
-    ${upNextHtml}
     ${sectionsHtml}`;
 }
 
@@ -3678,8 +3650,7 @@ function openUpcomingModal(id, prefillDate) {
   document.getElementById('upcoming-modal-body').innerHTML = `
     <h2 style="font-family:var(--fontHead);font-size:19px;color:var(--accent);margin:0 0 16px;">${id?'Edit':'Add'} Upcoming</h2>
     <label style="font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--textDim);text-transform:uppercase;">Title</label>
-    <input id="up-title" class="modal-input" value="${esc(u?.title||'')}" placeholder="Show or movie title" style="margin-bottom:10px;"/>
-    <label class="star-field"><input type="checkbox" id="f-star-up"${(u ? (upcomingActiveWatch(u) ? isStarredOngoing(upcomingActiveWatch(u)) : !!u.priority) : false) ? ' checked' : ''}/><span class="star-field-box">♥</span><span><b>Loved</b><br><small>A show you're excited about — it goes to Loved and Up Next</small></span></label>
+    <div class="title-row" style="margin-bottom:10px;"><input id="up-title" class="modal-input" value="${esc(u?.title||'')}" placeholder="Show or movie title"/><label class="heart-tog" title="Loved — a show you're excited about"><input type="checkbox" id="f-star-up"${(u ? (upcomingActiveWatch(u) ? isStarredOngoing(upcomingActiveWatch(u)) : !!u.priority) : false) ? ' checked' : ''} aria-label="Loved"/><span aria-hidden="true"></span></label></div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
       <div>
