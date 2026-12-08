@@ -258,7 +258,8 @@ input,select,textarea{font-size:16px!important;}
 .heart-tog input:checked + span{background:var(--accentTint);border-color:var(--accentTint);color:var(--accent);}
 .heart-tog input:checked + span::before{content:'♥';}
 .heart-tog input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px;}
-.star-sec{display:flex;align-items:center;gap:10px;font-family:var(--fontHead);font-weight:700;font-size:16px;margin:18px 2px 10px;}
+.star-sec{display:flex;align-items:center;gap:10px;width:calc(100% - 4px);border:0;background:none;padding:6px 0;color:var(--text);text-align:left;cursor:pointer;font-family:var(--fontHead);font-weight:700;font-size:16px;margin:12px 2px 6px;}
+.star-chev{order:4;font-family:var(--fontBody);font-size:13px;color:var(--textMid);width:20px;text-align:center;}
 .star-sec:first-child{margin-top:4px;}
 .star-sec::after{content:'';flex:1;height:1px;background:var(--border);order:3;}
 .star-count{font-family:var(--fontBody);font-size:11px;font-weight:700;color:var(--textMid);order:2;}
@@ -371,7 +372,7 @@ input,select,textarea{font-size:16px!important;}
     <button class="icon-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
     <div style="flex:1;">
       <div id="header-title">Screen<em>time</em></div>
-      <div id="header-sub">your watch journal · v6.7</div>
+      <div id="header-sub">your watch journal · v6.8</div>
     </div>
     <div id="sync-dot" title="Sync status"></div>
     <button class="icon-btn" onclick="doSync()" aria-label="Sync">↻</button>
@@ -385,7 +386,7 @@ input,select,textarea{font-size:16px!important;}
   <div id="drawer">
     <div id="drawer-header">
       <div id="drawer-title">Screen<em>time</em></div>
-      <div id="drawer-version">v6.7 · mobile · Dec 2026</div>
+      <div id="drawer-version">v6.8 · mobile · Dec 2026</div>
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button class="sw" id="sw-rose" onclick="setTheme('rose')" style="background:#ac6058;" aria-label="Clay rose"></button>
         <button class="sw" id="sw-terracotta" onclick="setTheme('terracotta')" style="background:#c2542f;" aria-label="Terracotta"></button>
@@ -1071,6 +1072,13 @@ function togglePriority(kind,id){
   showToast(on?'Removed from Loved':'♥ Added to Loved'); rerender();
 }
 // ── Starred tab: everything starred, grouped by where it lives ──
+// Which Loved sections are folded away (remembered on this device)
+function lovedCollapsed(){ try{ return JSON.parse(localStorage.getItem('sc:lovedCollapsed')||'{}')||{}; }catch(e){ return {}; } }
+function toggleLovedSection(key){
+  const c=lovedCollapsed(); c[key]=!c[key];
+  try{ localStorage.setItem('sc:lovedCollapsed',JSON.stringify(c)); }catch(e){}
+  renderStarred();
+}
 function nextAirDate(x){
   if(x.airDay===''||x.airDay==null||!x.firstAirDate) return null;
   const tot=parseInt(x.totalEp)||0, cur=parseInt(x.currentEp)||0, base=Math.max(1,parseInt(x.startEp)||1), today=todayYMD();
@@ -1152,9 +1160,14 @@ function renderStarred(){
       </div>
     </div>`;
   };
-  const sec=(label,list,card)=>list.length?`<div class="star-sec"><span>${label}</span><span class="star-count">${list.length}</span></div>${list.map(card).join('')}`:'';
+  const closed=lovedCollapsed();
+  const sec=(key,label,list,card)=>{
+    if(!list.length) return '';
+    const shut=!!closed[key];
+    return `<button class="star-sec" aria-expanded="${!shut}" onclick="toggleLovedSection('${key}')"><span>${label}</span><span class="star-count">${list.length}</span><span class="star-chev" aria-hidden="true">${shut?'▸':'▾'}</span></button>${shut?'':list.map(card).join('')}`;
+  };
   const twCard=t=>t.kind==='WISHLIST'?wishCard(t.x):upCard(t.x);
-  el.innerHTML=sec('📺 Watching',watch,watchCard)+sec('🍿 To Watch',toWatch,twCard);
+  el.innerHTML=sec('watching','📺 Watching',watch,watchCard)+sec('towatch','🍿 To Watch',toWatch,twCard);
 }
 
 function renderWatching(){

@@ -232,7 +232,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--matcha);}
     <div style="display:flex;align-items:baseline;gap:12px;">
       <h1 style="font-family:var(--fontHead);font-size:32px;font-weight:700;color:var(--accent);">Screentime</h1>
       <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);letter-spacing:.2em;text-transform:uppercase;">· your watch journal</span>
-      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v8.1 · Dec 2026 ☁️</span>
+      <span style="font-family:var(--fontBody);font-size:10px;color:var(--border);letter-spacing:.05em;">v8.2 · Dec 2026 ☁️</span>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <span id="load-msg" style="font-family:var(--fontBody);font-size:11px;color:var(--matcha);font-weight:600;"></span>
@@ -1413,6 +1413,13 @@ function togglePriority(kind, id) {
 }
 // ── Starred tab: everything starred, grouped by where it lives ──
 let searchStarred = '';
+// Which Loved sections are folded away (remembered on this computer)
+function lovedCollapsed() { try { return JSON.parse(localStorage.getItem('sc:lovedCollapsed')||'{}') || {}; } catch(e) { return {}; } }
+function toggleLovedSection(key) {
+  const c = lovedCollapsed(); c[key] = !c[key];
+  try { localStorage.setItem('sc:lovedCollapsed', JSON.stringify(c)); } catch(e) {}
+  renderStarred();
+}
 function nextAirDate(x) {
   if (x.airDay === '' || x.airDay == null || !x.firstAirDate) return null;
   const tot = parseInt(x.totalEp)||0, cur = parseInt(x.currentEp)||0, base = Math.max(1, parseInt(x.startEp)||1), today = todayYMD();
@@ -1475,14 +1482,20 @@ function renderStarred() {
   const wishCard = w => card('WISHLIST', w, [w.platform, w.type].filter(Boolean).join(' · '),
       `<div class="upnext-sub" style="margin-top:8px;color:var(--accent);font-weight:700;">Wishlist · ready to watch</div>`
       + (w.notes ? `<div class="upnext-sub" style="margin-top:4px;">${esc(w.notes)}</div>` : ''), '');
-  const sec = (label, list, fn) => list.length ? `<div style="margin-bottom:28px;">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--border);">
+  const closed = lovedCollapsed();
+  const sec = (key, label, list, fn) => {
+    if (!list.length) return '';
+    const shut = !!closed[key];
+    return `<div style="margin-bottom:${shut?'14':'28'}px;">
+      <button aria-expanded="${!shut}" onclick="toggleLovedSection('${key}')" style="display:flex;align-items:center;gap:8px;width:100%;margin-bottom:${shut?'0':'12'}px;padding:0 0 8px;border:0;border-bottom:2px solid var(--border);background:none;cursor:pointer;text-align:left;">
         <span style="font-family:var(--fontHead);font-size:17px;font-weight:700;color:var(--text);">${label}</span>
         <span style="font-family:var(--fontBody);font-size:11px;color:var(--textDim);">${list.length}</span>
-      </div>
-      <div class="grid-auto">${list.map(fn).join('')}</div>
-    </div>` : '';
-  out.innerHTML = sec('📺 Watching', watch, watchCard) + sec('🍿 To Watch', toWatch, t => t.kind==='WISHLIST' ? wishCard(t.x) : upCard(t.x));
+        <span aria-hidden="true" style="margin-left:auto;font-size:13px;color:var(--textMid);">${shut?'▸ Show':'▾ Hide'}</span>
+      </button>
+      ${shut ? '' : `<div class="grid-auto">${list.map(fn).join('')}</div>`}
+    </div>`;
+  };
+  out.innerHTML = sec('watching', '📺 Watching', watch, watchCard) + sec('towatch', '🍿 To Watch', toWatch, t => t.kind==='WISHLIST' ? wishCard(t.x) : upCard(t.x));
 }
 
 function renderWatching() {
