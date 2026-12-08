@@ -345,7 +345,7 @@ input,select,textarea{font-size:16px!important;}
     <button class="icon-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
     <div style="flex:1;">
       <div id="header-title">Screen<em>time</em></div>
-      <div id="header-sub">your watch journal · v5.9</div>
+      <div id="header-sub">your watch journal · v6.1</div>
     </div>
     <div id="sync-dot" title="Sync status"></div>
     <button class="icon-btn" onclick="doSync()" aria-label="Sync">↻</button>
@@ -359,7 +359,7 @@ input,select,textarea{font-size:16px!important;}
   <div id="drawer">
     <div id="drawer-header">
       <div id="drawer-title">Screen<em>time</em></div>
-      <div id="drawer-version">v5.9 · mobile · Dec 2026</div>
+      <div id="drawer-version">v6.1 · mobile · Dec 2026</div>
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button class="sw" id="sw-rose" onclick="setTheme('rose')" style="background:#ac6058;" aria-label="Clay rose"></button>
         <button class="sw" id="sw-terracotta" onclick="setTheme('terracotta')" style="background:#c2542f;" aria-label="Terracotta"></button>
@@ -382,6 +382,7 @@ input,select,textarea{font-size:16px!important;}
       <div class="drawer-divider"></div>
       <button class="drawer-item" onclick="doSync();closeDrawer();"><span class="di-icon">☁️</span>Sync Now</button>
       <button class="drawer-item" onclick="pushAllToSheets();closeDrawer();"><span class="di-icon">⬆️</span>Push All to Sheets</button>
+      <button class="drawer-item" onclick="closeDrawer();openCalendarFeed();"><span class="di-icon">📅</span>Add to Apple Calendar</button>
     </div>
   </div>
 
@@ -1464,15 +1465,15 @@ function renderUpcoming(){
       const ymd=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
       const evs=calMap[ymd]||[];
       const isToday=ymd===today, isPast=ymd<today;
-      cells+=`<div onclick="openUpcomingModal(null,'${ymd}')" style="cursor:pointer;min-height:58px;min-width:0;border-radius:8px;padding:4px;border:1px solid ${isToday?'var(--accent)':'var(--borderFaint)'};background:${isToday?'var(--accentTint)':isPast?'var(--bgSubtle)':'var(--bgCard)'};">
+      cells+=`<div onclick="openUpcomingModal(null,'${ymd}')" style="cursor:pointer;min-height:58px;min-width:0;border-radius:8px;padding:3px 2px;border:1px solid ${isToday?'var(--accent)':'var(--borderFaint)'};background:${isToday?'var(--accentTint)':isPast?'var(--bgSubtle)':'var(--bgCard)'};">
         <div style="font-size:10px;font-weight:${isToday?'700':'400'};color:${isToday?'var(--accent)':isPast?'var(--ink-dim)':'var(--ink)'};">${d}</div>
         ${evs.map(ev=>{
           const click=ev.src?`onclick="event.stopPropagation();${ev.src==='up'?'openUpcomingModal':'openOngoingModal'}('${ev.srcId}')"`:'';
-          if(!ev.isRelease) return `<div ${click} style="font-size:8px;background:var(--accent);color:var(--onAccent);border-radius:4px;padding:2px 3px;margin-top:2px;line-height:1.15;overflow-wrap:anywhere;">${esc(ev.title.length>7?ev.title.slice(0,6)+'…':ev.title)} ${ev.epLabel||('E'+ev.ep)}</div>`;
+          if(!ev.isRelease) return `<div ${click} style="font-size:8px;background:var(--accent);color:var(--onAccent);border-radius:4px;padding:2px 3px;margin-top:2px;line-height:1.2;overflow-wrap:anywhere;hyphens:auto;">${esc(ev.title)} <b style="white-space:nowrap;">${ev.epLabel||('E'+ev.ep)}</b></div>`;
           const isMv=ev.type==='Movie', isCin=ev.platform==='Cinema';
           const bg=isMv?(isCin?'var(--danger)':'var(--giveUp)'):'var(--matcha)';
           const ic=isMv?(isCin?'🍿':'🎬'):'📺';
-          return `<div ${click} style="font-size:8px;background:${bg};color:var(--onAccent);border-radius:4px;padding:2px 3px;margin-top:2px;line-height:1.15;overflow-wrap:anywhere;">${ic}${esc(ev.title.length>6?ev.title.slice(0,5)+'…':ev.title)}</div>`;
+          return `<div ${click} style="font-size:8px;background:${bg};color:var(--onAccent);border-radius:4px;padding:2px 3px;margin-top:2px;line-height:1.2;overflow-wrap:anywhere;hyphens:auto;">${ic}${esc(ev.title)}</div>`;
         }).join('')}
       </div>`;
     }
@@ -2061,6 +2062,27 @@ function logNextEp(id){
   rerender();
   const _rev=_pendingReviewId; _pendingReviewId=null;
   if(_rev) openReviewSheet(_rev); else openEpRateSheet(entry.id, o.title, next, (tot&&next>=tot));
+}
+
+// Calendar feed: the Apps Script serves Upcoming as a subscribable calendar (?type=ics)
+function openCalendarFeed(){
+  if(!_sheetsUrl){ showToast('Set your Sheets URL in Settings first',true); return; }
+  const https=_sheetsUrl.split('?')[0]+'?type=ics';
+  const webcal=https.replace(/^https?:/,'webcal:');
+  openModal('📅 Add to Apple Calendar',
+    `<div style="font-size:14px;line-height:1.55;color:var(--textMid);">
+      Every scheduled episode and release in Upcoming shows up in your calendar, with an alert at 9am on the day. It updates by itself when you change dates here.
+    </div>
+    <a class="btn btn-primary" href="${esc(webcal)}" style="display:flex;justify-content:center;align-items:center;margin:14px 0 10px;text-decoration:none;">Subscribe in Calendar</a>
+    <div style="font-size:12px;color:var(--textMid);margin-bottom:6px;">If nothing happens, copy this link and add it in Settings › Calendar › Calendar Accounts › Add Account › Other › Add Subscribed Calendar:</div>
+    <div class="field" style="margin-bottom:6px;"><input id="ics-url" readonly value="${esc(https)}" onclick="this.select()"/></div>
+    <div style="font-size:12px;color:var(--textMid);">Turn <b>Remove Alarms</b> off <i>before</i> you tap Save, or the alerts won't come through.</div>`,
+    `<button class="btn btn-secondary" onclick="copyCalendarFeed()">Copy link</button>
+     <button class="btn btn-primary" onclick="closeModal()">Done</button>`);
+}
+function copyCalendarFeed(){
+  const el=document.getElementById('ics-url'); if(!el) return;
+  (navigator.clipboard?navigator.clipboard.writeText(el.value):Promise.reject()).then(()=>showToast('✓ Link copied')).catch(()=>{ el.select(); showToast('Link selected — tap Copy'); });
 }
 
 // Small sheet to rate the episode just logged (skippable)
