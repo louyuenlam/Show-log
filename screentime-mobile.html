@@ -248,6 +248,18 @@ html[data-theme="olive"]{
 input,select,textarea{font-size:16px!important;}
 .cal-day.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;}
 
+/* Up Next */
+.star-btn{width:32px;height:32px;flex-shrink:0;border:1px solid var(--borderFaint);border-radius:999px;background:var(--bgCard);color:var(--textDim);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
+.star-btn.on{color:var(--airing,#b8862f);border-color:var(--airingTint,#f4ead3);background:var(--airingTint,#f4ead3);}
+.upnext{margin:0 0 16px;}
+.upnext-hd{font-family:var(--fontHead);font-weight:700;font-size:16px;margin:0 2px 8px;display:flex;align-items:baseline;gap:8px;}
+.upnext-hd span{font-family:var(--fontBody);font-size:11px;font-weight:700;color:var(--textMid);}
+.upnext-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 6px;margin:0 -2px;}
+.upnext-card{flex:0 0 72%;max-width:260px;scroll-snap-align:start;background:var(--bgCard);border:1px solid var(--accentTintBorder);border-radius:var(--rCard);padding:12px 12px 12px 14px;box-shadow:var(--shadowCard);cursor:pointer;}
+.upnext-title{font-family:var(--fontHead);font-weight:700;font-size:15px;line-height:1.25;}
+.upnext-sub{font-size:12px;color:var(--textMid);margin-top:3px;}
+.upnext-empty{font-size:12px;color:var(--textMid);background:var(--bgSubtle);border-radius:12px;padding:10px 12px;margin-bottom:14px;}
+
 /* ═══ v5.9 polish (B) — same colours, same layout, tidier finish ═══ */
 
 /* Header: lighter rule */
@@ -345,7 +357,7 @@ input,select,textarea{font-size:16px!important;}
     <button class="icon-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
     <div style="flex:1;">
       <div id="header-title">Screen<em>time</em></div>
-      <div id="header-sub">your watch journal · v6.1</div>
+      <div id="header-sub">your watch journal · v6.2</div>
     </div>
     <div id="sync-dot" title="Sync status"></div>
     <button class="icon-btn" onclick="doSync()" aria-label="Sync">↻</button>
@@ -359,7 +371,7 @@ input,select,textarea{font-size:16px!important;}
   <div id="drawer">
     <div id="drawer-header">
       <div id="drawer-title">Screen<em>time</em></div>
-      <div id="drawer-version">v6.1 · mobile · Dec 2026</div>
+      <div id="drawer-version">v6.2 · mobile · Dec 2026</div>
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button class="sw" id="sw-rose" onclick="setTheme('rose')" style="background:#ac6058;" aria-label="Clay rose"></button>
         <button class="sw" id="sw-terracotta" onclick="setTheme('terracotta')" style="background:#c2542f;" aria-label="Terracotta"></button>
@@ -578,12 +590,14 @@ function normOngoing(rows){ return (rows||[]).map(o=>({
   review:String(o.review||''), notes:splitEpNotes(o.notes).notes, epDates:(o.epDates&&typeof o.epDates==='object')?o.epDates:splitEpNotes(o.notes).epDates, posterUrl:String(o.posterUrl||''),
   airDay:o.airDay!==undefined&&o.airDay!==''?Number(o.airDay):'',
   firstAirDate:toYMD(o.firstAirDate)||'',
-  epsPerWeek:String(o.epsPerWeek||'1'), premiereEps:String(o.premiereEps||'1'), startEp:String(o.startEp||'1')
+  epsPerWeek:String(o.epsPerWeek||'1'), premiereEps:String(o.premiereEps||'1'), startEp:String(o.startEp||'1'),
+  priority:o.priority===true||String(o.priority).toLowerCase()==='true'
 })).filter(o=>o.title); }
 
 function normWishlist(rows){ return (rows||[]).map(w=>({
   id:Number(w.id)||Date.now(), title:String(w.title||''), type:String(w.type||'TV Show'),
-  platform:String(w.platform||''), notes:String(w.notes||''), added:String(w.added||'')
+  platform:String(w.platform||''), notes:String(w.notes||''), added:String(w.added||''),
+  priority:w.priority===true||String(w.priority).toLowerCase()==='true'
 })).filter(w=>w.title); }
 
 function normUpcoming(rows){ return (rows||[]).map(u=>({
@@ -593,7 +607,8 @@ function normUpcoming(rows){ return (rows||[]).map(u=>({
   airDay:u.airDay!==undefined&&u.airDay!==''?Number(u.airDay):'',
   firstAirDate:toYMD(u.firstAirDate)||'', totalEp:String(u.totalEp||''),
   epsPerWeek:String(u.epsPerWeek||'1'), premiereEps:String(u.premiereEps||'1'),
-  startEp:String(u.startEp||'1'), addedAt:toYMD(u.addedAt)||'', archived:u.archived===true||String(u.archived).toLowerCase()==='true', notes:splitEpNotes(u.notes).notes, epDates:(u.epDates&&typeof u.epDates==='object')?u.epDates:splitEpNotes(u.notes).epDates
+  startEp:String(u.startEp||'1'), addedAt:toYMD(u.addedAt)||'', archived:u.archived===true||String(u.archived).toLowerCase()==='true', notes:splitEpNotes(u.notes).notes, epDates:(u.epDates&&typeof u.epDates==='object')?u.epDates:splitEpNotes(u.notes).epDates,
+  priority:u.priority===true||String(u.priority).toLowerCase()==='true'
 })).filter(u=>u.title); }
 
 // ═══════════════════════════════════════════════════════════════
@@ -983,17 +998,83 @@ function lastLoggedDate(title,season){
   }
   return last;
 }
+// ═══════════════════════════════════════════════════════════════
+// UP NEXT — up to 5 starred shows/films across Watching, Wishlist, Upcoming
+// ═══════════════════════════════════════════════════════════════
+const UPNEXT_MAX=5;
+// A starred Upcoming row whose show is now being watched stars that Watching row
+function isStarredOngoing(o){
+  if(o.priority) return true;
+  const k=t=>String(t||'').trim().toLowerCase();
+  return upcoming.some(u=>u.priority&&!u.archived&&k(u.title)===k(o.title)&&String(u.season||'')===String(o.season||''));
+}
+function upNextItems(){
+  const items=[];
+  ongoing.filter(o=>!o.completed&&!o.givenUp&&isStarredOngoing(o)).forEach(o=>items.push({kind:'ONGOING',x:o}));
+  wishlist.filter(w=>w.priority).forEach(w=>items.push({kind:'WISHLIST',x:w}));
+  upcoming.filter(u=>u.priority&&!u.archived&&!upcomingActiveWatch(u)).forEach(u=>items.push({kind:'UPCOMING',x:u}));
+  return items;
+}
+function starBtn(kind,item,on){
+  return `<button class="star-btn${on?' on':''}" aria-label="${on?'Remove from Up Next':'Add to Up Next'}" aria-pressed="${on}" onclick="event.stopPropagation();togglePriority('${kind}','${item.id}')">${on?'★':'☆'}</button>`;
+}
+function togglePriority(kind,id){
+  const list=kind==='ONGOING'?ongoing:kind==='WISHLIST'?wishlist:upcoming;
+  const it=list.find(x=>String(x.id)===String(id)); if(!it) return;
+  const on=kind==='ONGOING'?isStarredOngoing(it):!!it.priority;
+  if(!on&&upNextItems().length>=UPNEXT_MAX){ showToast('Up Next holds '+UPNEXT_MAX+' — unstar one first',true); return; }
+  const changed=[];
+  if(on&&kind==='ONGOING'){
+    // Clear the star wherever it came from (the row itself or its Upcoming twin)
+    const k=t=>String(t||'').trim().toLowerCase();
+    upcoming.forEach(u=>{ if(u.priority&&k(u.title)===k(it.title)&&String(u.season||'')===String(it.season||'')){ u.priority=false; changed.push(['UPCOMING',u]); } });
+  }
+  if(!!it.priority!==!on){ it.priority=!on; changed.push([kind,it]); }
+  saveCache(); changed.forEach(([sh,row])=>pushUpsert(sh,row));
+  showToast(on?'Removed from Up Next':'★ Added to Up Next'); rerender();
+}
+function upNextStrip(){
+  const items=upNextItems();
+  if(!items.length) return `<div class="upnext-empty">☆ Star up to ${UPNEXT_MAX} shows or films in Watching, Wishlist or Upcoming to keep them here.</div>`;
+  const today=todayYMD();
+  const cards=items.map(({kind,x})=>{
+    let sub='', act='';
+    if(kind==='ONGOING'){
+      const cur=parseInt(x.currentEp)||0, tot=parseInt(x.totalEp)||0;
+      sub=x.completedType==='Movie'?'Film':`Next: Ep ${cur+1}${tot?' of '+tot:''}`;
+      act=x.completedType!=='Movie'&&(!tot||cur<tot)?`<button class="btn btn-sm btn-primary" onclick="event.stopPropagation();logNextEp('${x.id}')">+1 Ep</button>`:'';
+    } else if(kind==='WISHLIST'){
+      sub='Wishlist · '+(x.type||'TV Show');
+      act=`<button class="btn btn-sm btn-secondary" onclick="event.stopPropagation();moveWishToWatching('${x.id}')">+ Watch</button>`;
+    } else {
+      const d=x.releaseDate; const n=d?daysUntil(d):null;
+      sub=d?(d<=today?'Out now':(n===1?'Tomorrow':'In '+n+' days')):('TBA '+(x.releaseYear||''));
+    }
+    const open=kind==='ONGOING'?`openOngoingModal('${x.id}')`:kind==='WISHLIST'?`openWishModal('${x.id}')`:`openUpcomingModal('${x.id}')`;
+    return `<div class="upnext-card" onclick="${open}">
+      <div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start;">
+        <div class="upnext-title">${esc(x.title)}${x.season&&x.completedType!=='Movie'&&x.type!=='Movie'?' <span style="font-family:var(--fontBody);font-size:11px;color:var(--textMid);">S'+esc(x.season)+'</span>':''}</div>
+        ${starBtn(kind,x,true)}
+      </div>
+      <div class="upnext-sub">${esc(sub)}</div>
+      ${act?`<div style="margin-top:8px;">${act}</div>`:''}
+    </div>`;
+  }).join('');
+  return `<div class="upnext"><div class="upnext-hd">★ Up Next <span>${items.length}/${UPNEXT_MAX}</span></div><div class="upnext-row">${cards}</div></div>`;
+}
+
 function renderWatching(){
   const q=(document.getElementById('search-watching')?.value||'').toLowerCase();
   const active=ongoing.filter(o=>!o.completed&&!o.givenUp&&o.completedType!=='Movie');
   const filtered=q?active.filter(o=>o.title.toLowerCase().includes(q)):active;
   const el=document.getElementById('watching-list');
-  if(!filtered.length){ el.innerHTML=`<div class="empty"><div class="empty-icon">📺</div><div class="empty-text">Nothing here yet.</div></div>`; return; }
-  // Most recently watched first; stalled shows sink
-  const withLast=filtered.map(o=>({o,last:lastLoggedDate(o.title,o.season)}));
-  withLast.sort((a,b)=>String(b.last).localeCompare(String(a.last)));
+  const strip=q?'':upNextStrip();
+  if(!filtered.length){ el.innerHTML=strip+`<div class="empty"><div class="empty-icon">📺</div><div class="empty-text">Nothing here yet.</div></div>`; return; }
+  // Starred first, then most recently watched; stalled shows sink
+  const withLast=filtered.map(o=>({o,last:lastLoggedDate(o.title,o.season),star:isStarredOngoing(o)}));
+  withLast.sort((a,b)=>(b.star-a.star)||String(b.last).localeCompare(String(a.last)));
   const now=new Date();
-  el.innerHTML=withLast.map(({o,last})=>{
+  el.innerHTML=strip+withLast.map(({o,last,star})=>{
     const cur=parseInt(o.currentEp)||0, tot=parseInt(o.totalEp)||0;
     const pct=tot>0?Math.min(100,Math.round(cur/tot*100)):0;
     const days=last?Math.floor((now-new Date(last+'T12:00:00'))/86400000):null;
@@ -1007,7 +1088,7 @@ function renderWatching(){
           ${tot>0?`<div style="font-size:11px;color:var(--ink-dim);margin-top:2px;">Ep ${cur}/${tot}</div>`:''}
           ${tot>0?`<div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>`:''}
         </div>
-        <div style="flex-shrink:0;">${typeBadge(o.completedType)}</div>
+        <div style="flex-shrink:0;display:flex;align-items:center;gap:6px;">${typeBadge(o.completedType)}${starBtn('ONGOING',o,star)}</div>
       </div>
       <div class="show-card-actions">
         ${canPlusOne?`<button class="btn btn-sm btn-primary" onclick="logNextEp('${o.id}')">+1 Ep</button>`:''}
@@ -1219,20 +1300,20 @@ function renderGivenUp(){
 // ═══════════════════════════════════════════════════════════════
 function renderWishlist(){
   const q=(document.getElementById('search-wishlist')?.value||'').toLowerCase();
-  let items=[...wishlist].sort((a,b)=>a.title.localeCompare(b.title));
+  let items=[...wishlist].sort((a,b)=>(!!b.priority-!!a.priority)||a.title.localeCompare(b.title));
   if(q) items=items.filter(w=>w.title.toLowerCase().includes(q));
   const el=document.getElementById('wishlist-list');
   if(!items.length){ el.innerHTML=`<div class="empty"><div class="empty-icon">⭐</div><div class="empty-text">Your wishlist is empty.</div></div>`+
     `<button class="btn btn-primary btn-full" onclick="openWishModal()">+ Add to Wishlist</button>`; return; }
   el.innerHTML=`<button class="btn btn-primary btn-full" onclick="openWishModal()" style="margin-bottom:12px;">+ Add to Wishlist</button>`+
     items.map(w=>`<div class="show-card">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-        <div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="min-width:0;">
           <div class="show-card-title">${esc(w.title)}</div>
           <div class="show-card-meta">${esc([w.platform,w.type].filter(Boolean).join(' · '))}</div>
           ${w.notes?`<div style="font-size:11px;color:var(--ink-dim);margin-top:2px;">${esc(w.notes)}</div>`:''}
         </div>
-        ${typeBadge(w.type)}
+        <div style="flex-shrink:0;display:flex;align-items:center;gap:6px;">${typeBadge(w.type)}${starBtn('WISHLIST',w,!!w.priority)}</div>
       </div>
       <div class="show-card-actions">
         <button class="btn btn-sm btn-primary" onclick="moveWishToWatching('${w.id}')">+ Watch</button>
@@ -1284,7 +1365,7 @@ function renderUpcoming(){
           <div class="show-card-title">${icon} ${esc(u.title)}</div>
           <div class="show-card-meta">${esc(sub)}</div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">${badge}</div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">${badge}${w?starBtn('ONGOING',w,isStarredOngoing(w)):starBtn('UPCOMING',u,!!u.priority)}</div>
       </div>
       <div class="show-card-actions">
         <button class="btn btn-sm btn-secondary" onclick="openUpcomingModal('${u.id}')">Edit</button>
@@ -1739,6 +1820,11 @@ function removeFromWishlistByTitle(title){
   if(!removed.length) return;
   wishlist=wishlist.filter(w=>String(w.title||'').trim().toLowerCase()!==key);
   removed.forEach(w=>pushDelete('WISHLIST',w.id));
+  // A starred wishlist title keeps its Up Next star once it's being watched
+  if(removed.some(w=>w.priority)){
+    const o=ongoing.filter(x=>String(x.title||'').trim().toLowerCase()===key&&!x.completed&&!x.givenUp).pop();
+    if(o&&!o.priority){ o.priority=true; saveCache(); pushUpsert('ONGOING',o); }
+  }
 }
 
 // Quick-fill chips: rank by most recent watch-log entry (updatedAt is unreliable
@@ -2067,18 +2153,40 @@ function logNextEp(id){
 // Calendar feed: the Apps Script serves Upcoming as a subscribable calendar (?type=ics)
 function openCalendarFeed(){
   if(!_sheetsUrl){ showToast('Set your Sheets URL in Settings first',true); return; }
-  const https=_sheetsUrl.split('?')[0]+'?type=ics';
+  const https=calendarFeedUrl('fri','19');
   const webcal=https.replace(/^https?:/,'webcal:');
+  const days=[['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun'],['none','Off']];
+  const hours=Array.from({length:24},(_,h)=>[String(h),String(h).padStart(2,'0')+':00']);
   openModal('📅 Add to Apple Calendar',
     `<div style="font-size:14px;line-height:1.55;color:var(--textMid);">
-      Every scheduled episode and release in Upcoming shows up in your calendar, with an alert at 9am on the day. It updates by itself when you change dates here.
+      Every scheduled episode and release in Upcoming shows up in your calendar, with an alert at 9am on the day. Starred shows get a ⭐. It updates by itself when you change dates here.
     </div>
-    <a class="btn btn-primary" href="${esc(webcal)}" style="display:flex;justify-content:center;align-items:center;margin:14px 0 10px;text-decoration:none;">Subscribe in Calendar</a>
+    <div style="font-size:13px;font-weight:700;margin:14px 0 6px;">★ Weekly Up Next reminder</div>
+    <div style="display:flex;gap:8px;">
+      <div class="field" style="flex:1;margin:0;"><select id="ics-day" onchange="updateCalendarFeedLink()">${days.map(([v,l])=>`<option value="${v}"${v==='fri'?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="field" style="flex:1;margin:0;"><select id="ics-at" onchange="updateCalendarFeedLink()">${hours.map(([v,l])=>`<option value="${v}"${v==='19'?' selected':''}>${l}</option>`).join('')}</select></div>
+    </div>
+    <div style="font-size:12px;color:var(--textMid);margin-top:4px;">Lists your starred shows. Already subscribed? Changing the day or time needs a fresh subscription.</div>
+    <a id="ics-sub" class="btn btn-primary" href="${esc(webcal)}" style="display:flex;justify-content:center;align-items:center;margin:14px 0 10px;text-decoration:none;">Subscribe in Calendar</a>
     <div style="font-size:12px;color:var(--textMid);margin-bottom:6px;">If nothing happens, copy this link and add it in Settings › Calendar › Calendar Accounts › Add Account › Other › Add Subscribed Calendar:</div>
     <div class="field" style="margin-bottom:6px;"><input id="ics-url" readonly value="${esc(https)}" onclick="this.select()"/></div>
     <div style="font-size:12px;color:var(--textMid);">Turn <b>Remove Alarms</b> off <i>before</i> you tap Save, or the alerts won't come through.</div>`,
     `<button class="btn btn-secondary" onclick="copyCalendarFeed()">Copy link</button>
      <button class="btn btn-primary" onclick="closeModal()">Done</button>`);
+}
+// Friday 19:00 is the script's default, so that link carries no extra settings
+function calendarFeedUrl(day,at){
+  let u=_sheetsUrl.split('?')[0]+'?type=ics';
+  if(day==='none') u+='&nudge=none';
+  else if(day!=='fri'||at!=='19') u+='&nudge='+day+'&at='+at;
+  return u;
+}
+function updateCalendarFeedLink(){
+  const d=document.getElementById('ics-day')?.value||'fri', a=document.getElementById('ics-at')?.value||'19';
+  const u=calendarFeedUrl(d,a);
+  const inp=document.getElementById('ics-url'); if(inp) inp.value=u;
+  const sub=document.getElementById('ics-sub'); if(sub) sub.href=u.replace(/^https?:/,'webcal:');
+  const at=document.getElementById('ics-at'); if(at) at.disabled=d==='none';
 }
 function copyCalendarFeed(){
   const el=document.getElementById('ics-url'); if(!el) return;
@@ -2208,7 +2316,7 @@ function saveWish(){
     notes:document.getElementById('wl-notes').value,
     added:todayYMD()
   };
-  if(_editWishId){ wishlist=wishlist.map(w=>String(w.id)===String(_editWishId)?item:w); }
+  if(_editWishId){ const _o=wishlist.find(w=>String(w.id)===String(_editWishId)); if(_o&&_o.priority) item.priority=true; wishlist=wishlist.map(w=>String(w.id)===String(_editWishId)?item:w); }
   else{ wishlist.push(item); }
   saveCache(); pushUpsert('WISHLIST',item);
   closeModal(); showToast('✓ Saved'); rerender();
@@ -2226,7 +2334,7 @@ function moveWishToWatching(id){
     platform:w.platform, season:'1', currentEp:'', totalEp:'',
     airingStatus:'airing', completed:false, completedDate:'',
     givenUp:false, givenUpDate:'', givenUpReason:'',
-    score:null, review:'', notes:'', posterUrl:'', airDay:'', firstAirDate:''
+    score:null, review:'', notes:'', posterUrl:'', airDay:'', firstAirDate:'', priority:!!w.priority
   };
   ongoing.push(newItem);
   wishlist=wishlist.filter(x=>String(x.id)!==String(id));
@@ -2373,7 +2481,7 @@ function saveUpcoming(){
     epDates:_editUpcomingId?((upcoming.find(u=>String(u.id)===String(_editUpcomingId))||{}).epDates||{}):{},
     notes:document.getElementById('up-notes').value
   };
-  if(_editUpcomingId){ upcoming=upcoming.map(u=>String(u.id)===String(_editUpcomingId)?item:u); }
+  if(_editUpcomingId){ const _o=upcoming.find(u=>String(u.id)===String(_editUpcomingId)); if(_o&&_o.priority) item.priority=true; upcoming=upcoming.map(u=>String(u.id)===String(_editUpcomingId)?item:u); }
   else{ upcoming.push(item); }
   saveCache(); pushUpsert('UPCOMING',item);
   // Mirror to Wishlist so it's findable later even if missed at release
