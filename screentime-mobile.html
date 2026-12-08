@@ -263,6 +263,8 @@ input,select,textarea{font-size:16px!important;}
 .star-sec:first-child{margin-top:4px;}
 .star-sec::after{content:'';flex:1;height:1px;background:var(--border);order:3;}
 .star-count{font-family:var(--fontBody);font-size:11px;font-weight:700;color:var(--textMid);order:2;}
+/* sub-heading inside To Watch */
+.star-sub{display:flex;align-items:baseline;gap:8px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--textMid);margin:10px 4px 8px;}
 .star-note{font-size:12px;color:var(--textMid);margin-top:6px;}
 .pri-btn{width:32px;height:32px;flex-shrink:0;border:1px solid var(--borderFaint);border-radius:999px;background:var(--bgCard);color:var(--textDim);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}
 .pri-btn.on{color:var(--accent);border-color:var(--accentTint);background:var(--accentTint);}
@@ -372,7 +374,7 @@ input,select,textarea{font-size:16px!important;}
     <button class="icon-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
     <div style="flex:1;">
       <div id="header-title">Screen<em>time</em></div>
-      <div id="header-sub">your watch journal · v6.8</div>
+      <div id="header-sub">your watch journal · v6.9</div>
     </div>
     <div id="sync-dot" title="Sync status"></div>
     <button class="icon-btn" onclick="doSync()" aria-label="Sync">↻</button>
@@ -386,7 +388,7 @@ input,select,textarea{font-size:16px!important;}
   <div id="drawer">
     <div id="drawer-header">
       <div id="drawer-title">Screen<em>time</em></div>
-      <div id="drawer-version">v6.8 · mobile · Dec 2026</div>
+      <div id="drawer-version">v6.9 · mobile · Dec 2026</div>
       <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
         <button class="sw" id="sw-rose" onclick="setTheme('rose')" style="background:#ac6058;" aria-label="Clay rose"></button>
         <button class="sw" id="sw-terracotta" onclick="setTheme('terracotta')" style="background:#c2542f;" aria-label="Terracotta"></button>
@@ -1161,13 +1163,18 @@ function renderStarred(){
     </div>`;
   };
   const closed=lovedCollapsed();
-  const sec=(key,label,list,card)=>{
-    if(!list.length) return '';
+  // One collapsible group: heading with a count, then its body
+  const sec=(key,label,count,body)=>{
+    if(!count) return '';
     const shut=!!closed[key];
-    return `<button class="star-sec" aria-expanded="${!shut}" onclick="toggleLovedSection('${key}')"><span>${label}</span><span class="star-count">${list.length}</span><span class="star-chev" aria-hidden="true">${shut?'▸':'▾'}</span></button>${shut?'':list.map(card).join('')}`;
+    return `<button class="star-sec" aria-expanded="${!shut}" onclick="toggleLovedSection('${key}')"><span>${label}</span><span class="star-count">${count}</span><span class="star-chev" aria-hidden="true">${shut?'▸':'▾'}</span></button>${shut?'':body()}`;
   };
   const twCard=t=>t.kind==='WISHLIST'?wishCard(t.x):upCard(t.x);
-  el.innerHTML=sec('watching','📺 Watching',watch,watchCard)+sec('towatch','🍿 To Watch',toWatch,twCard);
+  // To Watch splits into TV shows and movies
+  const twTV=toWatch.filter(t=>(t.x.type||'')!=='Movie'), twMovie=toWatch.filter(t=>(t.x.type||'')==='Movie');
+  const sub=(label,l)=>l.length?`<div class="star-sub"><span>${label}</span><span class="star-count">${l.length}</span></div>${l.map(twCard).join('')}`:'';
+  el.innerHTML=sec('watching','📺 Watching',watch.length,()=>watch.map(watchCard).join(''))
+    +sec('towatch','🍿 To Watch',toWatch.length,()=>sub('📺 TV shows',twTV)+sub('🎬 Movies',twMovie));
 }
 
 function renderWatching(){
